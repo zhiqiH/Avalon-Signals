@@ -30,8 +30,8 @@ from scripts import human_test_talk as talk
 ROOT = Path(__file__).resolve().parents[1]
 KEY_FILE = ROOT / "openai_api_key.txt"
 API = "https://api.openai.com/v1"
-CHAT_MODEL, VOICE_MODEL = "gpt-6-luna", "gpt-transcribe"
-REASONING = "low"  # effort of the model's reasoning pass: "none" answers at once; "low" read 91 of 91 test sentences (87-89 without)
+CHAT_MODEL, VOICE_MODEL = "gpt-6.1-terra", "gpt-transcribe"
+REASONING = "low"  # effort of the model's reasoning pass ("none" answers at once); light reasoning is the choice for gpt-6.1-terra
 MAX_TEXT, MAX_AUDIO = 300, 2_000_000  # characters of one speech; bytes of one recording (about 60 s)
 AUDIO_TYPES = {"audio/webm": "webm", "audio/mp4": "mp4", "audio/ogg": "ogg", "audio/wav": "wav", "audio/mpeg": "mp3",
                "audio/x-m4a": "m4a", "audio/aac": "m4a", "video/webm": "webm", "video/mp4": "mp4"}
@@ -370,7 +370,8 @@ with, and the reason if one is given.
 Keep the meaning exact: the role claimed; who is called good or evil (or which role) and the number of the quest \
 cited for it; every seat of a suggested team; the vote conditions (against teams with a player / without a player); \
 every seat of a group that cannot all go together (say it as not going together, never as each of them being evil); whom the speaker agrees or disagrees with; every conditional promise with its condition (this quest fails or \
-succeeds, the player being on it) and what the speaker will then say next round. Never add an opinion, a reason, a \
+succeeds, the player being on it) and what the speaker will then say next round. A promise is always said as a \
+condition with its "if" word (要是 / 如果; if), never as a bare statement. Never add an opinion, a reason, a \
 player or a word of doubt (maybe, I think, 可能, 感觉, 好像, 应该), never weaken or strengthen a statement, never drop one. \
 Always name players by number as {seat_form}, not by "他/they" alone when it could be unclear. At most {limit}; shorter is better.
 
