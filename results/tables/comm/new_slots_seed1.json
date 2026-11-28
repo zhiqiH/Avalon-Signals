@@ -1,0 +1,75 @@
+{
+ "checkpoint": "runs/comm_v3/talk/seed1/checkpoint_03000.pt",
+ "games": 2000,
+ "good_win": 0.372,
+ "claims_merlin_per_seat": {
+  "MERLIN": 0.198,
+  "PERCIVAL": 0.116,
+  "SERVANT": 0.094,
+  "MORGANA": 0.168,
+  "ASSASSIN": 0.106
+ },
+ "failed_quests_at_the_jump": {
+  "0": 29,
+  "1": 334,
+  "2": 1188
+ },
+ "accused_at_the_jump_are_evil": {
+  "MERLIN": [
+   0.74,
+   288
+  ],
+  "PERCIVAL": [
+   0.608,
+   171
+  ],
+  "SERVANT": [
+   0.492,
+   250
+  ],
+  "MORGANA": [
+   0.037,
+   244
+  ],
+  "ASSASSIN": [
+   0.054,
+   147
+  ]
+ },
+ "names_a_group_after_a_failed_quest": {
+  "MERLIN": [
+   0.912,
+   4027
+  ],
+  "PERCIVAL": [
+   0.92,
+   4027
+  ],
+  "SERVANT": [
+   0.919,
+   8054
+  ],
+  "MORGANA": [
+   0.877,
+   4027
+  ],
+  "ASSASSIN": [
+   0.874,
+   4027
+  ]
+ },
+ "assassin_hit_by_who_claimed_merlin": {
+  "nobody": [
+   0.32,
+   707
+  ],
+  "only others": [
+   0.348,
+   256
+  ],
+  "merlin among them": [
+   0.448,
+   174
+  ]
+ }
+}

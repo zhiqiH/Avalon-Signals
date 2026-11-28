@@ -1,116 +1,116 @@
 {
- "checkpoint": "runs/comm_F3c/stage3b_F/seed0/checkpoint_01000.pt",
+ "checkpoint": "runs/comm_v3/talk/seed0/checkpoint_03000.pt",
  "games": 2000,
- "good_win": 0.383,
- "assassin_hit_given_stab": 0.3118,
- "top1_all": 0.389,
+ "good_win": 0.3975,
+ "assassin_hit_given_stab": 0.367,
+ "top1_all": 0.474,
  "weights_all": {
-  "accuse_evil": 0.41,
-  "accuse_good": -0.23,
-  "vouch_evil": -1.03,
-  "vouch_good": -0.34,
-  "team_with_evil": -0.37,
-  "team_clean": 0.22,
-  "no_team": 0.05,
-  "veto_evil": -0.12,
-  "veto_good": 0.11,
-  "require_evil": -0.12,
-  "require_good": 0.73,
-  "endorse_evil": -0.42,
-  "endorse_good": -0.16,
-  "dispute_evil": 0.16,
-  "dispute_good": -0.04,
-  "failevil_evil": 0.24,
-  "failevil_good": -0.57,
-  "succgood_evil": -0.4,
-  "succgood_good": 0.12
+  "accuse_evil": 0.6,
+  "accuse_good": -0.33,
+  "vouch_evil": -1.07,
+  "vouch_good": 0.02,
+  "team_with_evil": -0.34,
+  "team_clean": 0.32,
+  "no_team": -0.01,
+  "veto_evil": -0.58,
+  "veto_good": -0.52,
+  "require_evil": -0.69,
+  "require_good": 0.7,
+  "endorse_evil": -0.24,
+  "endorse_good": 0.08,
+  "dispute_evil": -0.03,
+  "dispute_good": -0.11,
+  "failevil_evil": 0.33,
+  "failevil_good": -0.37,
+  "succgood_evil": -0.05,
+  "succgood_good": -0.3
  },
- "top1_only_judgments": 0.335,
- "top1_without_judgments": 0.392,
- "top1_only_team": 0.349,
- "top1_without_team": 0.405,
- "top1_only_intents": 0.31,
- "top1_without_intents": 0.397,
- "top1_only_replies": 0.326,
- "top1_without_replies": 0.364,
- "top1_only_promises": 0.356,
- "top1_without_promises": 0.395,
+ "top1_only_judgments": 0.399,
+ "top1_without_judgments": 0.458,
+ "top1_only_team": 0.378,
+ "top1_without_team": 0.441,
+ "top1_only_intents": 0.347,
+ "top1_without_intents": 0.494,
+ "top1_only_replies": 0.281,
+ "top1_without_replies": 0.504,
+ "top1_only_promises": 0.369,
+ "top1_without_promises": 0.46,
  "per_message": {
   "accuse_evil": [
-   0.061,
-   0.044
+   0.202,
+   0.124
   ],
   "accuse_good": [
-   0.024,
-   0.039
+   0.031,
+   0.052
   ],
   "vouch_evil": [
-   0.022,
-   0.026
+   0.005,
+   0.012
   ],
   "vouch_good": [
-   0.143,
-   0.127
+   0.147,
+   0.121
   ],
   "team_with_evil": [
-   0.09,
-   0.116
+   0.054,
+   0.084
   ],
   "team_clean": [
-   0.087,
-   0.06
+   0.111,
+   0.07
   ],
   "no_team": [
-   0.659,
-   0.662
+   0.665,
+   0.679
   ],
   "veto_evil": [
-   0.006,
-   0.003
+   0.055,
+   0.042
   ],
   "veto_good": [
-   0.0,
-   0.0
+   0.002,
+   0.004
   ],
   "require_evil": [
    0.0,
-   0.001
+   0.003
   ],
   "require_good": [
-   0.042,
-   0.024
+   0.101,
+   0.049
   ],
   "endorse_evil": [
-   0.131,
-   0.178
+   0.16,
+   0.198
   ],
   "endorse_good": [
-   0.218,
-   0.243
+   0.202,
+   0.205
   ],
   "dispute_evil": [
-   0.047,
-   0.038
+   0.131,
+   0.112
   ],
   "dispute_good": [
-   0.036,
-   0.029
+   0.052,
+   0.05
   ],
   "failevil_evil": [
-   0.113,
-   0.094
+   0.193,
+   0.151
   ],
   "failevil_good": [
-   0.065,
-   0.097
+   0.095,
+   0.14
   ],
   "succgood_evil": [
-   0.115,
-   0.131
+   0.029,
+   0.034
   ],
   "succgood_good": [
-   0.245,
-   0.232
+   0.16,
+   0.172
   ]
  }
 }

@@ -1,34 +1,34 @@
 {
- "checkpoint": "runs/comm_F3c/stage3b_F/seed1/checkpoint_01000.pt",
+ "checkpoint": "runs/comm_v3/talk/seed1/checkpoint_03000.pt",
  "games": 5000,
  "variant": "flag",
- "good_win": 0.3796,
- "three_successes": 0.5752,
+ "good_win": 0.3244,
+ "three_successes": 0.5418,
  "hit": {
   "Merlin own, Percival own": {
-   "rate": 0.3403,
-   "k": 358,
-   "n": 1052
+   "rate": 0.3798,
+   "k": 406,
+   "n": 1069
   },
   "Merlin own, Percival teacher": {
-   "rate": 0.3383,
-   "k": 229,
-   "n": 677
+   "rate": 0.3873,
+   "k": 225,
+   "n": 581
   },
   "Merlin teacher, Percival own": {
-   "rate": 0.3304,
-   "k": 228,
-   "n": 690
+   "rate": 0.4182,
+   "k": 271,
+   "n": 648
   },
   "Merlin teacher, Percival teacher": {
-   "rate": 0.3567,
-   "k": 163,
-   "n": 457
+   "rate": 0.4501,
+   "k": 185,
+   "n": 411
   },
   "all": {
-   "rate": 0.3401,
-   "k": 978,
-   "n": 2876
+   "rate": 0.4013,
+   "k": 1087,
+   "n": 2709
   }
  }
 }

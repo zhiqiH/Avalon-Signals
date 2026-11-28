@@ -1,11 +1,9 @@
 {
- "checkpoint": "runs/comm_F3c/stage3b_F/seed1/checkpoint_01000.pt",
+ "checkpoint": "runs/comm_v3/talk/seed1/checkpoint_03000.pt",
  "games": 300,
- "good_win": 0.343,
+ "good_win": 0.373,
  "phases": [
-  "ASSASSINATE",
   "DISCUSS",
-  "EVIL_DISCUSS",
   "PROPOSE",
   "QUEST",
   "VOTE"
@@ -18,61 +16,61 @@
   "PERCIVAL",
   "MORGANA"
  ],
- "stabs_per_game": 0.557,
+ "stabs_per_game": 0.61,
  "assassin_named_someone": 1.0,
  "stab_is_the_named": 1.0,
- "stab_hits_merlin": 0.383,
+ "stab_hits_merlin": 0.388,
  "evil_pair_name_same": 0.443,
- "fifth_proposals_per_game": 1.393,
+ "fifth_proposals_per_game": 1.703,
  "own_proposal_unwanted_by_attempt": {
   "0": [
-   0.386,
-   1259
+   0.563,
+   1286
   ],
   "1": [
-   0.435,
-   857
+   0.49,
+   818
   ],
   "2": [
-   0.553,
-   611
+   0.523,
+   688
   ],
   "3": [
-   0.385,
-   535
+   0.424,
+   625
   ],
   "4": [
-   0.014,
-   418
+   0.012,
+   511
   ]
  },
  "good": {
-  "own_proposal_unwanted": 0.435,
-  "teams_allowed_per_proposal": 4.068,
-  "teams_without_words_per_proposal": 16.512,
-  "proposal_has_evil": 0.526,
-  "unbound_first_choice_differs": 0.546,
+  "own_proposal_unwanted": 0.514,
+  "teams_allowed_per_proposal": 10.46,
+  "teams_without_words_per_proposal": 16.651,
+  "proposal_has_evil": 0.515,
+  "unbound_first_choice_differs": 0.228,
   "leader_proposes_team_it_suggested": [
-   0.492,
-   297
+   0.418,
+   306
   ],
-  "votes_forced_by_words": 0.094,
-  "of_those_against_wish": 0.616,
-  "votes_forced_fifth": 0.093,
-  "votes_forced_dirty": 0.071
+  "votes_forced_by_words": 0.142,
+  "of_those_against_wish": 0.585,
+  "votes_forced_fifth": 0.107,
+  "votes_forced_dirty": 0.068
  },
  "evil": {
-  "own_proposal_unwanted": 0.275,
-  "teams_allowed_per_proposal": 4.479,
-  "teams_without_words_per_proposal": 16.513,
-  "proposal_has_evil": 1.0,
-  "unbound_first_choice_differs": 0.657,
+  "own_proposal_unwanted": 0.313,
+  "teams_allowed_per_proposal": 10.841,
+  "teams_without_words_per_proposal": 16.713,
+  "proposal_has_evil": 0.8,
+  "unbound_first_choice_differs": 0.278,
   "leader_proposes_team_it_suggested": [
-   0.57,
-   214
+   0.307,
+   267
   ],
-  "votes_forced_by_words": 0.132,
-  "of_those_against_wish": 0.428,
+  "votes_forced_by_words": 0.221,
+  "of_those_against_wish": 0.443,
   "votes_forced_fifth": 0.0,
   "votes_forced_dirty": 0.0
  }

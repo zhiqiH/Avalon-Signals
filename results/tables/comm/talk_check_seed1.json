@@ -1,95 +1,95 @@
 {
- "checkpoint": "runs/comm_F3c/stage3b_F/seed1/checkpoint_01000.pt",
+ "checkpoint": "runs/comm_v3/talk/seed1/checkpoint_03000.pt",
  "games": 500,
- "good_win": 0.386,
+ "good_win": 0.39,
  "good": {
-  "messages": 8464,
+  "messages": 8576,
   "L": {
-   "suggest_rate": 0.18,
-   "with_self": 1.0,
-   "has_other_evil": 0.581,
+   "suggest_rate": 0.214,
+   "with_self": 0.811,
+   "has_other_evil": 0.591,
    "has_certain_evil": 0.0,
-   "mean_suspicion": 0.674,
-   "accuse_per_msg": 0.122,
-   "accuse_right": 0.577,
-   "vouch_per_msg": 0.188,
-   "vouch_right": 0.745,
-   "veto_per_msg": 0.019,
-   "veto_right": 0.914,
-   "require_per_msg": 0.011,
-   "require_right": 0.928
+   "mean_suspicion": 0.769,
+   "accuse_per_msg": 0.158,
+   "accuse_right": 0.657,
+   "vouch_per_msg": 0.187,
+   "vouch_right": 0.744,
+   "veto_per_msg": 0.035,
+   "veto_right": 0.882,
+   "require_per_msg": 0.032,
+   "require_right": 0.893
   },
   "T": {
-   "suggest_rate": 0.398,
-   "with_self": 1.0,
-   "has_other_evil": 0.615,
+   "suggest_rate": 0.43,
+   "with_self": 0.759,
+   "has_other_evil": 0.633,
    "has_certain_evil": 0.0,
-   "mean_suspicion": 0.403,
-   "accuse_per_msg": 0.168,
-   "accuse_right": 0.537,
-   "vouch_per_msg": 0.231,
-   "vouch_right": 0.766,
-   "veto_per_msg": 0.033,
+   "mean_suspicion": 0.275,
+   "accuse_per_msg": 0.219,
+   "accuse_right": 0.65,
+   "vouch_per_msg": 0.225,
+   "vouch_right": 0.753,
+   "veto_per_msg": 0.036,
    "veto_right": 1.0,
-   "require_per_msg": 0.037,
+   "require_per_msg": 0.039,
    "require_right": 1.0
   },
   "chance_has_other_evil": 0.697,
-  "same_team_as_teacher": 0.663,
+  "same_team_as_teacher": 0.338,
   "learned_repeats_teacher": {
-   "evil": 0.514,
-   "good": 0.787
+   "evil": 0.412,
+   "good": 0.707
   },
   "teacher_agrees_with_learned": {
-   "evil": 0.708,
-   "good": 0.964
+   "evil": 0.57,
+   "good": 0.849
   }
  },
  "evil": {
-  "messages": 4232,
+  "messages": 4288,
   "L": {
-   "suggest_rate": 0.302,
-   "with_self": 1.0,
-   "has_other_evil": 0.326,
-   "has_certain_evil": 0.009,
-   "mean_suspicion": 1.327,
-   "accuse_per_msg": 0.123,
-   "accuse_right": 0.05,
-   "vouch_per_msg": 0.214,
-   "vouch_right": 0.888,
-   "veto_per_msg": 0.033,
-   "veto_right": 0.0,
-   "require_per_msg": 0.017,
-   "require_right": 0.986
+   "suggest_rate": 0.354,
+   "with_self": 0.8,
+   "has_other_evil": 0.393,
+   "has_certain_evil": 0.012,
+   "mean_suspicion": 1.326,
+   "accuse_per_msg": 0.182,
+   "accuse_right": 0.037,
+   "vouch_per_msg": 0.202,
+   "vouch_right": 0.872,
+   "veto_per_msg": 0.071,
+   "veto_right": 0.026,
+   "require_per_msg": 0.045,
+   "require_right": 0.859
   },
   "T": {
-   "suggest_rate": 0.465,
-   "with_self": 1.0,
-   "has_other_evil": 0.236,
-   "has_certain_evil": 0.0,
-   "mean_suspicion": 0.886,
-   "accuse_per_msg": 0.159,
-   "accuse_right": 0.022,
-   "vouch_per_msg": 0.256,
-   "vouch_right": 0.896,
-   "veto_per_msg": 0.053,
+   "suggest_rate": 0.518,
+   "with_self": 0.622,
+   "has_other_evil": 0.376,
+   "has_certain_evil": 0.002,
+   "mean_suspicion": 0.771,
+   "accuse_per_msg": 0.212,
+   "accuse_right": 0.003,
+   "vouch_per_msg": 0.274,
+   "vouch_right": 0.833,
+   "veto_per_msg": 0.063,
    "veto_right": 0.0,
-   "require_per_msg": 0.042,
+   "require_per_msg": 0.048,
    "require_right": 1.0
   },
-  "chance_has_other_evil": 0.419,
-  "same_team_as_teacher": 0.555,
+  "chance_has_other_evil": 0.416,
+  "same_team_as_teacher": 0.264,
   "learned_repeats_teacher": {
-   "evil": 0.489,
-   "good": 0.793
+   "evil": 0.351,
+   "good": 0.592
   },
   "teacher_agrees_with_learned": {
-   "evil": 0.63,
-   "good": 0.95
+   "evil": 0.409,
+   "good": 0.803
   }
  },
  "merlin_suggestion_has_evil": {
-  "L": 0.396,
-  "T": 0.526
+  "L": 0.402,
+  "T": 0.566
  }
 }

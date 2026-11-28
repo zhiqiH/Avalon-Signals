@@ -1,0 +1,148 @@
+{
+ "checkpoint": "runs/comm_v3/talk/seed1/checkpoint_03000.pt",
+ "games": 2000,
+ "leader not on its own proposal": [
+  0.213,
+  26875
+ ],
+ "evil speaker, claim merlin": {
+  "accused is on the first proposal": [
+   0.585,
+   258
+  ],
+  "good approve its team": [
+   0.214,
+   626
+  ],
+  "suggestion holds the leader": [
+   0.548,
+   398
+  ],
+  "suggestion proposed first": [
+   0.09,
+   398
+  ]
+ },
+ "evil speaker, claim none": {
+  "good approve its team": [
+   0.833,
+   6
+  ],
+  "suggestion holds the leader": [
+   1.0,
+   3
+  ],
+  "suggestion proposed first": [
+   0.667,
+   3
+  ]
+ },
+ "evil speaker, claim percival": {
+  "accused is on the first proposal": [
+   0.542,
+   299
+  ],
+  "good approve its team": [
+   0.525,
+   1299
+  ],
+  "suggestion holds the leader": [
+   0.584,
+   741
+  ],
+  "suggestion proposed first": [
+   0.287,
+   741
+  ]
+ },
+ "evil speaker, claim servant": {
+  "accused is on the first proposal": [
+   0.487,
+   1022
+  ],
+  "good approve its team": [
+   0.533,
+   5155
+  ],
+  "suggestion holds the leader": [
+   0.584,
+   2916
+  ],
+  "suggestion proposed first": [
+   0.326,
+   2916
+  ]
+ },
+ "good speaker, claim merlin": {
+  "accused is on the first proposal": [
+   0.371,
+   377
+  ],
+  "good approve its team": [
+   0.475,
+   408
+  ],
+  "suggestion holds the leader": [
+   0.694,
+   170
+  ],
+  "suggestion proposed first": [
+   0.306,
+   170
+  ]
+ },
+ "good speaker, claim none": {
+  "accused is on the first proposal": [
+   1.0,
+   1
+  ],
+  "good approve its team": [
+   0.625,
+   8
+  ],
+  "suggestion holds the leader": [
+   1.0,
+   3
+  ],
+  "suggestion proposed first": [
+   0.333,
+   3
+  ]
+ },
+ "good speaker, claim percival": {
+  "accused is on the first proposal": [
+   0.377,
+   122
+  ],
+  "good approve its team": [
+   0.686,
+   545
+  ],
+  "suggestion holds the leader": [
+   0.496,
+   240
+  ],
+  "suggestion proposed first": [
+   0.325,
+   240
+  ]
+ },
+ "good speaker, claim servant": {
+  "accused is on the first proposal": [
+   0.31,
+   1899
+  ],
+  "good approve its team": [
+   0.666,
+   7409
+  ],
+  "suggestion holds the leader": [
+   0.577,
+   3216
+  ],
+  "suggestion proposed first": [
+   0.402,
+   3216
+  ]
+ }
+}

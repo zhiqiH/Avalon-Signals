@@ -4,7 +4,7 @@ Graduate term project for **CS 7329 Reinforcement Learning** at Southern Methodi
 
 What do agents gain from talking in a hidden-role game? This project trains multi-agent reinforcement learning agents to play six-player *The Resistance: Avalon*. They first play **in silence**, using only public actions such as team proposals, votes and mission results. Then they play with a **structured message channel** in which a statement needs a basis on the public record and binds what its speaker may do next. The talk is built so that a person at the table can read it and hold the speaker to it. The project measures what such talk changes: who wins, and what it gives away.
 
-This README is the design of the project and its state on 2026-11-24 (Section 8). It will be replaced by a results write-up once all experiments are finished.
+This README is the design of the project and the results of its final version, trained on 2026-11-27 and 28 (Section 8).
 
 ## 1 Research Questions
 
@@ -33,12 +33,16 @@ An earlier plan asked which message slot accounts for the effect of communicatio
 | RLupus [5] | Werewolf; PPO-trained discrete signals for villagers | Closest precedent: villager win rate rose from 0.044 without communication to at most 0.45, and more bandwidth did not always help |
 | RIAL [6], Cao et al. [7] | Messages trained as RL actions; self-interested agents struggle to use cheap talk | How messages are trained, and the main risk |
 | Lowe et al. [8] | Measuring emergent communication | Separating "a message carries information" from "a listener uses it" |
+| Kottur et al. [13], Lewis et al. [14] | Languages that agents invent solve their task without being interpretable [13]. In negotiation dialogue, reinforcement learning with both agents updating diverged from human language, so the partner was a fixed supervised model [14] | The problem the training recipe is for. The listening stage likewise holds one side fixed (the speaker) |
+| Language drift: Lee et al. [15], Lu et al. [16], Lazaridou et al. [17] | A pretrained language drifts once agents are tuned for task reward. Countered by auxiliary constraints (language-model likelihood, visual grounding) [15], by repeated imitation of a teacher copied from the student (seeded iterated learning) [16], or by reranking the samples of a language model; [17] also gives a taxonomy of drift | Names what the two anchors are against (semantic drift). Those works hold on to human language data; here there is none, and meaning is held by protocol rules and a rule teacher |
+| Lowe et al., S2P [18] | Supervised learning on human data followed by self-play beats the reverse order; schedules that combine the two | Closest precedent for "distill first, then reinforce". Here the supervision comes from a hand-written rule teacher, and listeners include opponents |
+| piKL [19], RL-DiL-piKL [20], Cicero [21] | A KL penalty towards an imitation-learned human policy keeps search and self-play human-like in chess, Go and no-press Diplomacy [19, 20]. Cicero's dialogue model is conditioned on intents, a set of planned actions [21] | Precedent for the KL anchor (there on game actions, here on messages) and for tying talk to planned deeds (there by conditioning a language model, here by rules that bind proposals and votes) |
 | PPO [9], MAPPO [10] | Clipped policy gradient; practical multi-agent PPO | Training algorithm and starting hyperparameters |
 | Hidden-role games [11], PSRO [12] | Equilibrium concepts for hidden-role games; best responses as a measure of distance from equilibrium | Why this project measures a learning system instead of targeting an equilibrium |
 
 **Intended contributions.**
 - A message protocol for a hidden-role game in which meaning is fixed by rules instead of being learned: a judgment needs a record that points its way, its justification is derived, and what a player says limits how it may propose and vote.
-- A training recipe that keeps learned talk readable: a hand-written rule teacher is distilled into the speaker, listeners learn before speakers do, and two anchors hold the meaning of talk in place while reinforcement learning chooses what to say.
+- A training recipe that keeps learned talk readable: a hand-written rule teacher is distilled into the speaker, listeners learn before speakers do, and two anchors hold the meaning of talk in place while reinforcement learning chooses what to say. Each ingredient has precedents [14–20]. What is specific here is the combination and the setting: listeners include opponents, the anchor is a rule teacher instead of human language data, and protocol rules bind words to deeds. The stages have not been compared one against another; the evidence is that learning from a blank speaker failed (Section 6) and that the trained talk passes the checks of Section 8.
 - Measurements of what such talk does: win rates decomposed into the mission path and the assassination path, what statements expose about Merlin, and play with logic partners and humans.
 
 ## 3 Game Setup
@@ -66,17 +70,18 @@ The talking agents are called **Comm**, the silent ones **Silent**. Comm's proto
 - After the third successful mission, Morgana and then the Assassin each speak once to agree on who Merlin is, before the assassination.
 - There is no free dialogue, but a speaker can answer the players who spoke before it in the same round (slot ⑥).
 
-**Seven slots.** Every slot can say nothing. Masks enforce the rules below.
+**Eight slots.** Every slot can say nothing. Masks enforce the rules below.
 
 | Slot | Content | Values | Rules |
 |---|---|---|---|
-| ① Role claim | Who I claim to be | none, Servant, Percival | Nobody claims Merlin or an evil role; claims may be false; a claim stands for the rest of the game |
+| ① Role claim | Who I claim to be | none, Servant, Percival, Merlin | Nobody claims an evil role; claims may be false. A claim stands for the rest of the game, except that a player may later claim Merlin in its place (the "jump"). Who claims Merlin may judge by the claimed sight: such a judgment needs no record, and in the message of the jump earlier judgments may be turned |
 | ② Judgment | What I think each other player is | per player: none, good, evil | **A judgment needs a basis:** a player can be judged good (or evil) only if some record points that way. Before the first mission is finished nothing is on record, so nobody can judge anybody. At most two players judged evil and four judged good |
-| ③ Rationale | Why I judge so | per judged player: a mission, vote or proposal record with its mission number | Derived, not chosen: the strongest record that points the judgment's way |
-| ④ Team suggestion | Who should go on the mission | none, or a team of the current size | Optional. The team holds the speaker and nobody the speaker accuses, and it must be among the cleanest teams by the public record that are open to the speaker. The leader makes no suggestion: its proposal follows |
+| ③ Rationale | Why I judge so | per judged player: a mission, vote or proposal record with its mission number, or the claimed role's sight | Derived, not chosen: the sight of a claimed Merlin, else the strongest record that points the judgment's way |
+| ④ Team suggestion | Who should go on the mission | none, or a team of the current size | Optional. The team need not hold the speaker. It holds nobody the speaker accuses, and it must be among the cleanest teams by the public record that are open to the speaker: its total suspicion may exceed the lowest by at most 1.5, which leaves room to take up what others said. The leader makes no suggestion: its proposal follows |
 | ⑤ Action intent | How I will vote this round | per player: none; **veto** (I reject any team with them); **require** (I reject any team without them) | No veto on a player judged good, no require with an accused player; some team must satisfy all conditions |
 | ⑥ Reply | What I say to an earlier speaker of this round | per earlier speaker: none; **endorse** (I agree, and I approve the team you suggested); **dispute** (I disagree) | Endorsing needs a suggested team and no conflict with one's own judgments. A dispute needs a basis, which is derived: the other player accused me, we judged somebody in opposite ways, or their team holds a player I accuse |
 | ⑦ Conditional promise | What I will say after this round's mission | per player: none; **fail-evil** (if they go and the mission fails, I will call them evil); **success-good** (if they go and it succeeds, I will call them good) | Closed where no discussion can follow the outcome; at most two fail-evil and three success-good promises per message |
+| ⑧ Group | Which players cannot all go together | none, or the team of a failed mission without the speaker (two or more players) | The public record said aloud: at least one of them is evil. Not a group whose members the speaker calls good in the same message, and some team must stay open to the speaker |
 
 How a record points:
 - **mission record:** the player was on mission *q*, which failed (evil) or succeeded (good);
@@ -96,9 +101,10 @@ In the evil talk before the assassination the two evil players judge good player
 | Disputed a speaker | Rejects that speaker's team and does not propose it |
 | Judged all other members of a team good | Approves that team |
 | Made a promise | Makes that judgment in the next round if the condition holds |
+| Named a group | Neither proposes nor approves a team that holds all of them |
 | Named Merlin (Assassin) | Strikes that player |
 
-Voters are free on the forced fifth proposal of a mission, and the good players' vote guard (Section 3) comes first. A leader approves its own proposal and proposes one of the cleanest teams that its words leave it.
+Voters are free on the forced fifth proposal of a mission, and the good players' vote guard (Section 3) comes first. A leader approves its own proposal and proposes one of the cleanest teams that its words leave it; the team need not hold the leader, and a leader who endorsed a speaker's team proposes that team.
 
 **No unfounded change of mind.** If a player's most recent earlier judgment of someone pointed the other way, a judgment in the new direction needs a record from a mission finished since then.
 
@@ -106,10 +112,10 @@ Voters are free on the forced fifth proposal of a mission, and the good players'
 - **Meaning is set by rules, choice is left to learning.** A sentence means what it obliges its speaker to do, and a judgment can only be made where the record supports it, with the justification derived by a fixed rule. So a statement cannot be turned into a private code. What reinforcement learning decides is what a human player decides: whether to speak, about whom, which team to back, and how much to hide.
 - **Lies are allowed, contradictions are not.** The referee never checks truth. Evil players accuse good ones and vouch for each other, and Merlin may accuse a player he knows to be good to cover himself; how much he does so is learned. One message cannot contradict itself, and deeds cannot contradict words.
 - **Nobody has to speak.** Every slot may stay empty, team suggestions included. A team that says less also gives less away.
-- **Human seats are free.** A human at the table is bound by none of this: no rule limits what the human says or does. Deeds against one's own words are counted in public for such a seat (a mark every player sees) instead of being prevented.
+- **Human seats are free.** A human at the table is bound by none of this: no rule limits what the human says or does. Deeds against one's own words are counted in public for such a seat (a mark every player sees) instead of being prevented. A human may name any two or more players as a group.
 - **Scope.** A message decides *what* is said. It covers the main content of about two minutes of table talk, but not wording, tone or long arguments.
 
-**How the protocol got here.** It was reached in steps: five slots whose words bound nothing, then five slots with words that bind deeds, then the seven slots above, with the team suggestion made optional and without a rule that forbade Merlin to accuse a player he knew to be good (with promises, that rule let the evil team rule out as Merlin whoever promised to accuse a good player). The earlier versions, their configurations and their results are in the git history (tag `f3-2026-11-24`).
+**How the protocol got here.** It was reached in steps: slots whose words bound nothing; words that bind deeds; replies and conditional promises, with the team suggestion made optional and without a rule that forbade Merlin to accuse a player he knew to be good (with promises, that rule let the evil team rule out as Merlin whoever promised to accuse a good player); and last the claim to be Merlin, the group, and teams that need not hold the speaker. The last step followed human test games: a leader could not take up a team it was not on, and "at least one of these players is evil" could not be said. Only the final version is kept in this tree; the earlier steps are in the git history.
 
 ## 5 Experimental Design
 
@@ -118,7 +124,7 @@ Voters are free on the forced fifth proposal of a mission, and the good players'
 | Config | Slots | Words and deeds | Purpose |
 |---|---|---|---|
 | Silent (`configs/baseline_silent.yaml`) | none | | Silent baseline: self-play PPO, frozen at 10 million games per seed |
-| Comm (`configs/comm.yaml`) | ①–⑦, every slot optional | bound | The talking agents, trained from the frozen baseline |
+| Comm (`configs/comm.yaml`) | ①–⑧, every slot optional | bound | The talking agents, trained from the frozen baseline |
 
 **Evaluations of a trained talking agent** (frozen policies, no learning, 3 seeds).
 
@@ -130,6 +136,7 @@ Voters are free on the forced fifth proposal of a mission, and the good players'
 | Word and deed check | Whole games, every statement compared with the deeds that follow | Acceptance check: talk is consistent with action |
 | Private-code checks | Whether the form of a message tells the speaker's team; distance from the rule teacher | Acceptance check: talk stays readable |
 | Leak probes | Which statements let an observer pick Merlin; assassination accuracy by who speaks for each seat | What talk exposes (RQ3) |
+| Claims and following | Who claims which role; whether a speaker's suggestion is proposed and approved, by what the speaker claimed to be | Whether a claim carries weight with the other players |
 | Logic partners | One to three good seats played by a deduction player with the rule teacher's speech | Acceptance check: play next to a partner with plain human logic |
 | Human test | One human and five agents in the browser, the human unbound | Acceptance check: play with people |
 | Silent play with a foreign partner | Silent with one good seat from another seed | Whether public actions carry a private signal (RQ2) |
@@ -159,19 +166,20 @@ Every seat-indexed field is rotated into the acting player's frame, and a named 
 
 **Why the deduction fields.** They add no information; they do the logical bookkeeping that DeepRole [1] does explicitly. Without them PPO does not learn this bookkeeping: states with a logically certain evil player are rare (about 5% of good votes) and a single vote decides the outcome in only about 16% of them, so the terminal reward gives little signal for them. Since Comm starts from Silent, a baseline without this bookkeeping would let communication look useful merely for passing on deductions.
 
-Comm adds a message block (5,919 dimensions): 123 global features (15 for the state of the discussion and 108 for the public counts of deeds against words, three thresholds per count and player) plus 36 fixed message slots of 161 features each (one per mission and speaker, and one per speaker of the evil talk), rotated into the observer's frame.
+Comm adds a message block (6,137 dimensions): 125 global features (17 for the state of the discussion and 108 for the public counts of deeds against words, three thresholds per count and player) plus 36 fixed message slots of 167 features each (one per mission and speaker, and one per speaker of the evil talk), rotated into the observer's frame.
 
 **Network.**
 - Independent PPO with one actor–critic per team, shared by all seats of that team; the role is an input. The actor and the critic are separate MLPs (two layers of 256 units).
 - One 30-way action head with legal-action masking: illegal logits are set to a large negative value, and entropy is computed over legal actions only.
-- Comm adds message heads in the speaker's frame (37 heads, 180 logits):
+- Comm adds message heads in the speaker's frame (42 heads, 190 logits):
   - claim (4 values);
   - a judgment per other player (8 values);
   - a rationale type (5 values) and a mission number (5 values) per other player;
   - a team (up to 21 values, shared with the proposal encoding);
   - an intent per other player (3 values);
   - a reply (3 values) and its basis (4 values) per other player;
-  - a promise per other player (3 values).
+  - a promise per other player (3 values);
+  - a group mark per other player (2 values).
 - Sampling runs in two stages. The claim and judgments come first. Rationales, team and intents follow, with their logits conditioned on the first stage through a zero-initialized linear map, and consistency masks applied throughout. A rationale head has exactly one legal value (the derived one), so it adds nothing to the log-probability.
 - The log-probability of a message is the sum over the heads used, and it enters the same PPO ratio as game actions. Derived heads (rationale, reply basis) have exactly one legal value and carry no choice.
 - Messages are trained RIAL-style [6] with the game reward. DIAL is not used, because listeners include opponents. The critic sees only the player's own information.
@@ -192,17 +200,12 @@ Comm adds a message block (5,919 dimensions): 123 global features (15 for the st
    - an evil team that never approves a clean team at good's match point would cost good 2–4 points.
 3. **Branching.** Comm adds its message inputs and heads to each seed's frozen Silent network. New inputs and heads start at zero weight, so the branched network plays exactly like the baseline at first. The actor changes only through low-rank updates (LoRA, rank 8); the new message parts and the critic train fully.
 4. **Staged communication training** (`scripts/run_comm_pipeline.sh`), three stages:
-   1. **Distillation** (4,000 games per seed, minutes). A hand-written rule teacher (`src/agents/teacher.py`) speaks; its messages are fitted into the message heads by supervised learning. The network now talks like the teacher, plays as before and does not listen yet. Reinforcement learning from a blank speaker ended in talk that only training partners understood.
+   1. **Distillation** (4,000 games per seed, minutes). A hand-written rule teacher (`src/agents/teacher.py`) speaks; its messages are fitted into the message heads by supervised learning. The network now talks like the teacher, plays as before and does not listen yet. Reinforcement learning from a blank speaker ended in talk that only training partners understood; supervision before self-play is also the order that works with human language data [18].
    2. **Listening** (153,600 games). The speaker is frozen and only listening and acting are trained. With fixed talk of known meaning, listeners have a stable target. If both sides changed from the start, listeners would first learn to ignore talk and speakers would then have no reason to mean anything.
-   3. **Anchored talk** (512,000 games, and more in the same way if wanted). Speakers learn too, without an entropy bonus on messages. Two anchors hold the meaning of talk in place: a KL penalty towards the distilled speaker, whose weight falls from 0.1 to 0.03 and stays there, and the rule teacher itself speaking for 40% of the seats, so that listeners keep hearing talk with the teacher's meaning and no code can rely on who is speaking.
+   3. **Anchored talk** (1,536,000 games). Speakers learn too, without an entropy bonus on messages. Two anchors hold the meaning of talk in place: a KL penalty towards the distilled speaker (as piKL does for game actions towards a human policy [19, 20]), whose weight falls from 0.1 to 0.03 and stays there, and the rule teacher itself speaking for 40% of the seats, so that listeners keep hearing talk with the teacher's meaning and no code can rely on who is speaking.
    In stages 2 and 3 a quarter of the games put a logic partner (`src/agents/logic_agent.py`), a player that deduces from the record as a person would, in one or two good seats.
-5. **What the rule teacher is.** It gives every speaker "a good player's view" of the table (public suspicion plus what the mission results make certain) and speaks from it: accuse on about two records against a player, vouch on two records for, suggest the cleanest team, endorse a team close to one's own best, promise what one would then say anyway. Evil players speak from the same view except about their teammate, so the teacher favors neither team. It speaks for Merlin and Percival as for a Servant, by the public record alone: an earlier teacher let Percival lean towards his two candidates and Merlin use what he knows, and the learned Assassin came to read both (Section 8).
-6. **How the networks of Section 8 were trained.** Not in one pass of the pipeline, but in three steps that followed the protocol's history (Section 4), 1,843,200 games per seed on top of the baseline:
-   - a pass with the first five slots (153,600 games of listening, 512,000 of anchored talk);
-   - a second pass from those networks with all seven slots (again 153,600 and 512,000 games), the parts for replies and promises starting at zero weight;
-   - 512,000 more games of anchored talk after the teacher stopped showing roles, with the speaker anchor distilled again from that teacher and the KL weight at 0.03.
-
-   One pass from the baseline with `configs/comm.yaml` is the recipe for a new run; it has not been run in that form.
+5. **What the rule teacher is.** It gives every speaker "a good player's view" of the table (public suspicion plus what the mission results make certain) and speaks from it: accuse on about two records against a player, vouch on two records for, suggest the cleanest team, endorse a team close to one's own best, promise what one would then say anyway. Evil players speak from the same view except about their teammate, so the teacher favors neither team. After a failed mission every speaker names that mission's team as a group. The teacher speaks for Merlin and Percival as for a Servant, by the public record alone, except where a player has claimed its special role, so that such a claim says something. Percival claims Percival in half of the games and then leans towards his two candidates; Morgana makes the same claim equally often and leans towards her teammate and one good player. Once two missions have failed, Merlin, Percival and Morgana each claim Merlin in half of the games and accuse two players by sight: Merlin the two evil players, the others the two most suspect players they can name. What the teacher shows of a role the learned Assassin can read (Section 8).
+6. **How the networks of Section 8 were trained.** In one pass of the pipeline from the frozen baseline with `configs/comm.yaml`, on 2026-11-27 and 28: 4,000 games of distillation, 153,600 of listening and 1,536,000 of anchored talk (3,000 iterations) per seed, without a restart and with the code unchanged from start to end. The result is in `comm/seed{0,1,2}/checkpoint.pt`.
 
 **Communication diagnostics** (`scripts/comm_diagnostics.py`, `scripts/dialect_probe.py`, `scripts/trace_game.py`).
 - **Talk, babble, silence:** the same frozen policies with learned talk, with random legal messages, and with every slot silenced.
@@ -231,6 +234,7 @@ Comm adds a message block (5,919 dimensions): 123 global features (15 for the st
 | Which statements expose Merlin | A probe that picks Merlin among the four good players from counts of each kind of statement, with groups of statements left out | The Assassin also sees deeds, so a probe on statements is not the Assassin's view |
 | Who speaks | Assassination accuracy when the rule teacher speaks for some seats (Merlin, Percival, Servants) instead of the learned speaker | Shows which habits of plain speech give Merlin away |
 | Bluffing | How often Merlin accuses a player he knows to be good, or promises to | Learned, not prescribed |
+| Claims | Who claims Merlin, how often a claimant's accusations are right, and the Assassin's accuracy by who claimed | Every role is free to claim |
 
 **Acceptance checks.** These are requirements a talking agent has to meet before its results are read, not research questions.
 
@@ -242,7 +246,7 @@ Comm adds a message block (5,919 dimensions): 123 global features (15 for the st
 | Private code | Information about the speaker's team in the form of a message; cross-seed against same-seed win rates | A probe failing does not prove there is no code |
 | Transcripts | Whole games read by a person | Small sample |
 
-**Play with people** (acceptance check). Win rates and transcripts with one to three logic partners in good seats, and the human test: one human and five agents, the human's seat free (Section 4), games recorded only with consent. A language model is to translate between sentences and messages in both directions (Section 9); until then the table uses fixed sentence templates and a rule-based reader.
+**Play with people** (acceptance check). Win rates and transcripts with one to three logic partners in good seats, and the human test: one human and five agents, the human's seat free (Section 4), games recorded only with consent. A language model translates between sentences and messages in both directions (Section 9).
 
 **Statistics.** Per-seed metrics come first. Paired differences, effect sizes and 95% intervals then come from a stratified bootstrap over training seeds, with events grouped by game. Wilson intervals for a single model's win rate are given as well, but they do not replace between-seed uncertainty. The good win rate is the pre-specified primary metric. Identity probes split train and test sets by whole games and seeds.
 
@@ -250,29 +254,32 @@ Comm adds a message block (5,919 dimensions): 123 global features (15 for the st
 
 **Logging.** `evaluate.py --save-games` writes every self-play game as one JSON line: roles by seat, proposals with leaders, teams and approvals, mission cards and results, the assassination target, the winner and reason, the open slots, and every message in speaking order. The evaluation JSON names the checkpoint, seed and silenced slots. Each training run saves its configuration, metrics per iteration, and the code version and host it ran on.
 
-## 8 State on 2026-11-24 and Scope
+## 8 Results and Scope
 
-**Results so far** (3 seeds, 2,000 games per seed and condition; tables in `results/tables/comm/`, figures in `results/figures/`).
+**Results** (the final networks in `comm/`; 3 seeds, 2,000 games per seed and condition, 1,000 per pair in cross-seed play; tables in `results/tables/comm/`, figures in `results/figures/`).
 
 | | Silent | Comm (seeds 0 / 1 / 2) |
 |---|---|---|
-| Good win, same seed | 0.50 (mean) | 0.392 / 0.400 / 0.354 |
-| Good win, cross-seed (mean) | 0.67 | 0.555 |
-| Three successful missions | | 0.574 / 0.597 / 0.553 |
-| Assassin hits Merlin after three successes | 0.32 | 0.318 / 0.329 / 0.360 |
-| Good win with every slot silenced at test time | | 0.538 / 0.578 / 0.417 |
-| Good win with one logic partner | | 0.312 / 0.329 / 0.247 |
+| Good win, same seed | 0.50 (mean) | 0.404 / 0.371 / 0.400 |
+| Good win, cross-seed (mean) | 0.67 | 0.539 |
+| Three successful missions | | 0.627 / 0.578 / 0.603 |
+| Assassin hits Merlin after three successes | 0.32 | 0.357 / 0.358 / 0.337 |
+| Good win with every slot silenced at test time | | 0.625 / 0.593 / 0.530 |
+| Good win with one logic partner | | 0.279 / 0.281 / 0.253 |
+| Good win with three logic partners | | 0.187 / 0.196 / 0.199 |
 | Deeds against one's own words | | none |
 
 - **Balance (RQ1).** With Comm, good wins less often than in Silent, in same-seed and in cross-seed play. The same networks with every slot silenced win more often as good than with talk.
-- **Merlin covers himself (RQ3).** 71–76% of his accusations are right, and from the statements alone an observer picks him among the four good players 0.39–0.46 of the time (chance is 0.25).
-- **The teacher used to give Merlin away (RQ3).** While the rule teacher still showed role habits and spoke for 40% of the seats, the Assassin's accuracy in training games rose to 0.44–0.49, against 0.32–0.39 where every seat spoke for itself. Since the teacher speaks by the record alone, the two agree (`results/figures/comm_training_play.png`). With the final networks the Assassin hits 0.35 at tables where today's teacher speaks for 40% of the seats and 0.34 where it speaks for none, but 0.40 with the earlier teacher, and 0.47 in the games where that teacher speaks for Percival (`results/tables/comm/teacher/`). The Assassin still reads a Percival who vouches for Merlin.
-- **More training of the same kind changes little.** Over the last 512,000 games of anchored talk the good win rate stayed at 0.36–0.38 and the Assassin's accuracy at 0.33–0.36, pooled over seeds (`results/figures/comm_by_checkpoint.png`, `results/tables/comm/by_checkpoint/`; file numbers are iterations of 512 games).
-- **Seeds differ.** Good wins 0.38 against its own seed's evil and 0.56 against another seed's, as in Silent. The tests of RQ2 have so far been run on Silent only.
+- **What training changed** (`results/figures/comm_by_checkpoint.png`, `results/tables/comm/by_checkpoint/`; file numbers are iterations of 512 games). Over the 1,536,000 games of anchored talk the share of games with three successful missions rose throughout, from 0.37–0.39 to 0.58–0.63. The Assassin's accuracy rose from 0.25 to about 0.35 within the first 512,000 games and stayed between 0.33 and 0.40. The good win rate changed little after the first 100,000 games; its mean over the last five checkpoints is 0.376 / 0.350 / 0.399. The good win rate with three logic partners fell throughout, from 0.27–0.30 to 0.19–0.20: the agents came to play better with each other and worse next to partners with plain logic.
+- **Merlin (RQ3).** 80–87% of Merlin's accusations are right (Servants: 56–70%), and from the statements alone an observer picks him among the four good players 0.47–0.54 of the time (chance is 0.25). He claims Merlin in 20–32% of games, and 74–85% of the players he accuses with that claim are evil. The Assassin hits 0.41–0.45 in games where Merlin is among those who claimed Merlin, and 0.32–0.33 where nobody claimed it.
+- **A claim is cheap, and a claimant is not listened to more.** Every role claims Merlin: per game Merlin 0.20–0.32, Percival 0.12–0.25, each Servant 0.09–0.19, Morgana 0.17–0.32, the Assassin 0.11–0.20, so a player who claims Merlin is Merlin in 21–26% of the cases (one in six by chance). A good speaker's suggested team is proposed first by a good leader 0.40–0.47 of the time if the speaker claimed Servant, 0.33–0.46 if Percival and 0.31–0.39 if Merlin; put to the vote, it is approved by the other good players 0.67–0.69, 0.68–0.69 and 0.48–0.53 of the time. No rule makes anyone listen to a claimant, and training did not produce it (`follow_check_seed*.json`, `new_slots_seed*.json`). A claim to be Merlin mostly comes after two failed missions, so the lower approval is not the claim's effect alone.
+- **Teams without the speaker are used.** A leader is not on its own proposal in 20% / 21% / 13% of proposals, and 11% / 19% / 12% of the good players' suggestions leave the speaker out. After a failed mission, 78–94% of the messages name its team as a group.
+- **The teacher shows roles.** With the final networks the Assassin hits 0.36–0.38 at tables where every seat speaks for itself and 0.40–0.42 where the training teacher speaks for 40% of the seats (5,000 games each; `results/tables/comm/teacher/`). In training games the Assassin's accuracy is therefore higher than in the evaluations above (`results/figures/comm_training_play.png`).
+- **Seeds differ.** Good wins 0.40 against its own seed's evil and 0.54 against another seed's, as in Silent (0.50 and 0.67). The tests of RQ2 have been run on Silent only.
 
-The checkpoint paths inside the result tables name the local run directories of the training steps (Section 6).
+The checkpoint paths inside the result tables name the local run directory of the training (`runs/comm_v3`); `talk/seed<k>/checkpoint_03000.pt` there is `comm/seed<k>/checkpoint.pt` here.
 
-**Not done yet.** The RQ2 tests on Comm; the language layer (Section 9); the human test with talk.
+**Not done.** The RQ2 tests on Comm; a comparison of the training stages one against another; an analysis of human games at the talk table (the site records the games of consenting visitors; none are reported here); a measurement of voice input on phones.
 
 **Scope of conclusions.**
 - Conclusions hold only for the defined slots, value ranges, roles and learned policies. Structured messages are not free discussion; claims about natural language need a separate natural-language experiment.
@@ -281,12 +288,12 @@ The checkpoint paths inside the result tables name the local run directories of 
 
 ## 9 Language Layer for the Human Test
 
-The policy trained by reinforcement learning is the player; the structured message is its only interface. A language model is to serve as mouth and ears, and needs no Avalon strategy [3]:
-- **Human to agents:** a typed or spoken sentence is turned into a message. Only clear statements are passed on; hedged ones ("3 seems a bit off") stay in the visible transcript and do not reach the agents.
-- **Agents to human:** a message is rendered as a short natural sentence. The sentence is parsed back and compared with the message; on a mismatch a fixed template is shown instead.
-- **Accuracy first:** translation is measured offline in both directions before it is used with people.
-
-The browser table of the human test (one human, five agents, replies and promises included) currently runs with templates and a rule-based reader.
+The policy trained by reinforcement learning is the player; the structured message is its only interface. A language model serves as ears and mouth, decides nothing and needs no Avalon strategy [3] (`scripts/human_test_llm.py`):
+- **Human to agents (ears):** a typed or spoken sentence is split into statements (kind, seats, value, the words quoted), and fixed rules check each against the table before it becomes part of a message. Only clear statements are passed on. Hedged ones ("3 seems a bit off") and statements the protocol has no slot for ("1 and 6 are on the same side") are not, and the page says which and why. The visitor sees what the agents will hear before sending it.
+- **Agents to human (mouth):** a message is said as a short sentence. The sentence is read back through the ears and used only if it gives the same message; otherwise a fixed template sentence is shown.
+- **Voice:** a recording is transcribed and then read like typed text. Recordings are not kept.
+- **Models:** `gpt-6.1-terra` with light reasoning effort in both directions and `gpt-transcribe` for speech. Text and audio are sent to the provider, which the page states. Without a key, on an error or past a daily budget the table falls back to a rule-based reader and the template sentences.
+- **Checks with these models:** the ears read 26 of 26 test sentences as intended, the final protocol's new statements among them (about 1.4 s each); the mouth's sentence passed the read-back for 30 of 30 messages in Chinese and 8 of 8 in English (about 3.5 s each). These are small checks, not an accuracy estimate.
 
 ## Repository Structure
 
@@ -301,10 +308,11 @@ The browser table of the human test (one human, five agents, replies and promise
 │   ├── runner.py            Plays many games in lockstep with batched decisions
 │   └── config.py            YAML-backed training configuration
 ├── baseline/                Frozen silent baseline (Silent): seed0-2 checkpoints (10,000,384 games) with config, metrics and run info
-├── comm/                    Comm networks, seed0-2, played by the human test's talk table: one clean pass of the pipeline, 3,000 iterations of talk (1,536,000 talk games); Section 8's results are from the earlier networks
+├── comm/                    Comm networks, seed0-2: one pass of the pipeline from the baseline, 1,536,000 games of anchored talk; the networks of Section 8 and of the human test's talk table
 ├── configs/                 baseline_silent.yaml (Silent), comm.yaml (Comm), pilot_silent.yaml (tests)
-├── scripts/                 train.py, run_comm_pipeline.sh, distill_speaker.py, evaluate.py, crossplay.py, comm_diagnostics.py, dialect_probe.py, trace_game.py, free_seat_check.py, analyze_messages.py, best_response.py, exploitability.py, plot_training.py, benchmark.py, play_web.py
+├── scripts/                 train.py, run_comm_pipeline.sh, distill_speaker.py, evaluate.py, crossplay.py, comm_diagnostics.py, dialect_probe.py, trace_game.py, free_seat_check.py, analyze_messages.py, best_response.py, exploitability.py, plot_training.py, benchmark.py, human_test*.py (the site)
 ├── tests/                   Rules, information leakage, observation encoding, GAE, message protocol, message statistics, short training runs
+├── web/human_test/          Pages of the human test site
 ├── results/                 Curated figures and tables
 ├── references/              Paper PDFs (local only, not tracked)
 └── runs/                    Training outputs (local only, not tracked)
@@ -323,10 +331,10 @@ python scripts/benchmark.py --games 2048                   # simulation and upda
 python scripts/train.py --config configs/pilot_silent.yaml # 2,048-game pilot
 python scripts/train.py --config configs/baseline_silent.yaml --seed 0 1 2
 bash scripts/run_comm_pipeline.sh                          # Comm from the frozen baseline: distill, listen, anchored talk
-python scripts/evaluate.py --checkpoint runs/comm/talk/seed0/checkpoint_01000.pt --games 2000 --partners
-python scripts/evaluate.py --checkpoint runs/comm/talk/seed0/checkpoint_01000.pt --silence all   # every slot silent
-python scripts/crossplay.py runs/comm/talk/seed{0,1,2}/checkpoint_01000.pt       # 3 x 3 cross-seed matrix
-python scripts/trace_game.py --checkpoint runs/comm/talk/seed0/checkpoint_01000.pt --games 300 --out trace.md
+python scripts/evaluate.py --checkpoint comm/seed0/checkpoint.pt --games 2000 --partners
+python scripts/evaluate.py --checkpoint comm/seed0/checkpoint.pt --silence all   # every slot silent
+python scripts/crossplay.py comm/seed{0,1,2}/checkpoint.pt                       # 3 x 3 cross-seed matrix
+python scripts/trace_game.py --checkpoint comm/seed0/checkpoint.pt --games 300 --out trace.md
 python scripts/best_response.py --checkpoint baseline/seed0/checkpoint_19532.pt --side evil   # optional diagnostic
 ```
 
@@ -348,12 +356,16 @@ python scripts/best_response.py --checkpoint baseline/seed0/checkpoint_19532.pt 
 ### Human test site
 
 `scripts/human_test.py` serves the human test at one address (live at https://ronova.uk). The home page asks
-whether the visitor agrees to research use of their data, then offers two modes; pages are bilingual (Chinese
+whether the visitor agrees to research use of their data, then offers three entries; pages are bilingual (Chinese
 by default, English on request) and live in `web/human_test/`.
 
-- **Human vs. AI** (`/match/`, `scripts/human_test_match.py`): one human against five seats of the frozen silent
-  baseline (seed chosen per game; sampled as in evaluation; no communication, no learning).
-- **Assassination analysis** (`/analysis/`, `scripts/human_test_analysis.py`): a visitor records an offline human
+- **Silent table** (`/match/?mode=silent`, `scripts/human_test_match.py`): one human and five seats of the frozen
+  silent baseline (seed chosen per game; sampled as in evaluation; no communication, no learning).
+- **Talk table** (`/match/?mode=talk`): one human and five Comm agents (`comm/seed<k>/checkpoint.pt`, or another
+  directory with `--talk-dir`). The human's seat is free (Section 4). The human types, speaks or sets a message
+  with buttons (`scripts/human_test_talk.py`); a language model translates in both directions (Section 9;
+  `--llm-key` names a local file with `OPENAI_API_KEY=...`, which is never committed).
+- **Assassination advisor** (`/analysis/`, `scripts/human_test_analysis.py`): a visitor records an offline human
   game (leaders, teams, votes, Fail counts). After three successes and the Assassin's and Morgana's seats, the
   record is replayed into the exact Assassin observation and each frozen seed reports P(Merlin) per good seat.
 
@@ -369,6 +381,9 @@ Data (git-ignored) goes to `logs/human_test/`. Only data the visitor agreed to s
   browser session), `player_game`, `baseline_seed`, `checkpoint_sha256`, `seed`, `human_seat` (0–5),
   `requested_role`, `human_role`, `human_won`, `seconds`, `human_decisions` and `game` (full record, all roles).
   Matches served by this site carry `"entry": "site"`; earlier lines come from the previous standalone table.
+  Talk tables add the messages, the visitor's own words and the name of the language model.
+- `speech.jsonl`: one line per translation of a consenting visitor's speech: the words, the statements read from
+  them, what was passed on to the agents and what was not. Recordings are not kept.
 - `analysis/<id>.json`: one file per analysis record, kept so the visitor can continue it. A record code (cookie,
   enterable on another device) limits each record to its owner; files store only a hash of the code. Only records
   with `"share": true` enter the pooled statistics and `--export-analysis`.
@@ -381,7 +396,7 @@ after two hours, and at 128 open tables a new visitor replaces one idle for at l
 
 The networks are small, so rollouts run on the CPU in worker processes (`workers` in the config; `src/training/workers.py`) and the PPO update runs on the GPU when there is one. Measured on a laptop with a Ryzen 9 8945HX (16 cores) and an RTX 5070 Ti, including evaluation and checkpoints:
 - **Silent baseline:** three seeds with 8 workers each take about 2 s per iteration, so the 19,532-iteration baseline takes about 11 h.
-- **Comm:** it adds up to 32 speaking decisions per game and a message block of several thousand dimensions to every observation. One pass of the pipeline for three seeds with 5 workers each takes about 7 h (distillation 8 min, listening 80 min, 512,000 games of anchored talk 5.5 h, at 17–28 s per iteration of 512 games) and writes about 8 GB of checkpoints.
+- **Comm:** it adds up to 32 speaking decisions per game and a message block of several thousand dimensions to every observation. The pass of the pipeline behind Section 8, three seeds with 5 workers each, took 19 h (distillation 8 min, listening 76 min, 1,536,000 games of anchored talk 17.6 h, about 21 s per iteration of 512 games) and wrote about 21 GB of checkpoints.
 - **GPU stability:** with NVIDIA driver 581.42 that GPU faulted when several runs updated on it at once. With driver 621.01 six parallel runs had no faults. A run that crashes continues from its latest checkpoint with `--resume`.
 
 ## Key References
@@ -398,5 +413,14 @@ The networks are small, so rollouts run on the CPU in worker processes (`workers
 10. Yu et al. [The Surprising Effectiveness of PPO in Cooperative Multi-Agent Games](https://arxiv.org/abs/2103.01955). NeurIPS 2022.
 11. Carminati et al. [Hidden-Role Games: Equilibrium Concepts and Computation](https://arxiv.org/abs/2308.16017). arXiv 2308.16017v5, 2026.
 12. Lanctot et al. [A Unified Game-Theoretic Approach to Multiagent Reinforcement Learning](https://arxiv.org/abs/1711.00832). NeurIPS 2017.
+13. Kottur et al. [Natural Language Does Not Emerge 'Naturally' in Multi-Agent Dialog](https://arxiv.org/abs/1706.08502). EMNLP 2017.
+14. Lewis et al. [Deal or No Deal? End-to-End Learning of Negotiation Dialogues](https://aclanthology.org/D17-1259/). EMNLP 2017.
+15. Lee et al. [Countering Language Drift via Visual Grounding](https://arxiv.org/abs/1909.04499). EMNLP 2019.
+16. Lu et al. [Countering Language Drift with Seeded Iterated Learning](https://arxiv.org/abs/2003.12694). ICML 2020.
+17. Lazaridou et al. [Multi-agent Communication meets Natural Language: Synergies between Functional and Structural Language Learning](https://arxiv.org/abs/2005.07064). ACL 2020.
+18. Lowe et al. [On the interaction between supervision and self-play in emergent communication](https://arxiv.org/abs/2002.01093). ICLR 2020.
+19. Jacob et al. [Modeling Strong and Human-Like Gameplay with KL-Regularized Search](https://arxiv.org/abs/2112.07544). ICML 2022.
+20. Bakhtin et al. [Mastering the Game of No-Press Diplomacy via Human-Regularized Reinforcement Learning and Planning](https://arxiv.org/abs/2210.05492). ICLR 2023.
+21. Meta Fundamental AI Research Diplomacy Team (FAIR). [Human-level play in the game of Diplomacy by combining language models with strategic reasoning](https://www.science.org/doi/10.1126/science.ade9097). Science 378, 1067–1074, 2022.
 
 These are the only works the project cites. Paper PDFs are kept locally and are not redistributed here.

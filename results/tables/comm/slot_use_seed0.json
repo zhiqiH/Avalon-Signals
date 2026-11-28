@@ -1,79 +1,79 @@
 {
- "checkpoint": "runs/comm_F3c/stage3b_F/seed0/checkpoint_01000.pt",
+ "checkpoint": "runs/comm_v3/talk/seed0/checkpoint_03000.pt",
  "games": 2000,
- "good_win": 0.383,
+ "good_win": 0.3975,
  "rates": {
   "MERLIN": {
-   "team": 0.212,
-   "team_r1": 0.0,
-   "team_r2+": 0.274,
-   "endorse": 0.139,
-   "dispute": 0.033,
-   "promise": 0.121,
-   "any_reply": 0.408,
-   "any_promise": 0.387
+   "team": 0.199,
+   "team_r1": 0.001,
+   "team_r2+": 0.257,
+   "endorse": 0.142,
+   "dispute": 0.072,
+   "promise": 0.107,
+   "any_reply": 0.497,
+   "any_promise": 0.355
   },
   "PERCIVAL": {
-   "team": 0.207,
+   "team": 0.188,
    "team_r1": 0.0,
-   "team_r2+": 0.271,
-   "endorse": 0.161,
-   "dispute": 0.027,
-   "promise": 0.121,
-   "any_reply": 0.452,
-   "any_promise": 0.392
+   "team_r2+": 0.245,
+   "endorse": 0.152,
+   "dispute": 0.065,
+   "promise": 0.112,
+   "any_reply": 0.499,
+   "any_promise": 0.368
   },
   "SERVANT": {
-   "team": 0.211,
+   "team": 0.183,
    "team_r1": 0.0,
-   "team_r2+": 0.274,
-   "endorse": 0.169,
-   "dispute": 0.026,
-   "promise": 0.125,
-   "any_reply": 0.469,
-   "any_promise": 0.4
+   "team_r2+": 0.238,
+   "endorse": 0.16,
+   "dispute": 0.062,
+   "promise": 0.112,
+   "any_reply": 0.512,
+   "any_promise": 0.361
   },
   "MORGANA": {
-   "team": 0.334,
-   "team_r1": 0.003,
-   "team_r2+": 0.435,
-   "endorse": 0.117,
-   "dispute": 0.036,
-   "promise": 0.107,
-   "any_reply": 0.361,
-   "any_promise": 0.349
+   "team": 0.407,
+   "team_r1": 0.002,
+   "team_r2+": 0.529,
+   "endorse": 0.105,
+   "dispute": 0.112,
+   "promise": 0.081,
+   "any_reply": 0.459,
+   "any_promise": 0.282
   },
   "ASSASSIN": {
-   "team": 0.338,
-   "team_r1": 0.001,
-   "team_r2+": 0.443,
-   "endorse": 0.123,
-   "dispute": 0.034,
-   "promise": 0.105,
-   "any_reply": 0.373,
-   "any_promise": 0.35
+   "team": 0.395,
+   "team_r1": 0.002,
+   "team_r2+": 0.512,
+   "endorse": 0.114,
+   "dispute": 0.107,
+   "promise": 0.081,
+   "any_reply": 0.463,
+   "any_promise": 0.285
   }
  },
  "probe_evil_from_slot_use": {
-  "info_gain_nats": 0.0143,
-  "accuracy": 0.669,
-  "messages": 51522
+  "info_gain_nats": 0.0468,
+  "accuracy": 0.687,
+  "messages": 52122
  },
  "probe_merlin_vs_servant_from_slot_use": {
-  "info_gain_nats": 0.0028,
+  "info_gain_nats": 0.0013,
   "accuracy": 0.667,
-  "messages": 25761
+  "messages": 26061
  },
  "probe_merlin_vs_servant_rounds_2plus": {
-  "info_gain_nats": 0.0037,
+  "info_gain_nats": 0.0017,
   "accuracy": 0.667,
-  "messages": 19761
+  "messages": 20061
  },
  "audit_total": [
   0,
   0,
   0,
-  9370,
+  6454,
   0,
   0
  ]

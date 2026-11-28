@@ -1,17 +1,17 @@
 {
- "runs/comm_F3c/stage3b_F/seed0/checkpoint_01000.pt": {
+ "runs/comm_v3/talk/seed0/checkpoint_03000.pt": {
   "games": 2000,
-  "good_win": 0.383,
+  "good_win": 0.3975,
   "all": {
    "form": {
-    "info_gain_nats": 0.0005,
-    "accuracy": 0.667,
-    "messages": 51522
+    "info_gain_nats": 0.0042,
+    "accuracy": 0.668,
+    "messages": 52122
    },
    "full": {
-    "info_gain_nats": 0.032,
-    "accuracy": 0.69,
-    "messages": 51522
+    "info_gain_nats": 0.0841,
+    "accuracy": 0.713,
+    "messages": 52122
    }
   },
   "first": {
@@ -21,40 +21,40 @@
     "messages": 12000
    },
    "full": {
-    "info_gain_nats": 0.0105,
-    "accuracy": 0.678,
+    "info_gain_nats": 0.0031,
+    "accuracy": 0.653,
     "messages": 12000
    }
   },
   "says": {
    "servant": {
-    "accusations_per_message": 0.082,
-    "accusations_right": 0.525,
-    "endorsements_per_message": 0.155,
-    "endorsements_right": 0.829
+    "accusations_per_message": 0.175,
+    "accusations_right": 0.702,
+    "endorsements_per_message": 0.131,
+    "endorsements_right": 0.91
    },
    "merlin": {
-    "accusations_per_message": 0.086,
-    "accusations_right": 0.714,
-    "endorsements_per_message": 0.165,
-    "endorsements_right": 0.868
+    "accusations_per_message": 0.233,
+    "accusations_right": 0.867,
+    "endorsements_per_message": 0.152,
+    "endorsements_right": 0.964
    },
    "percival": {
-    "accusations_per_message": 0.084,
-    "accusations_right": 0.55,
-    "endorsements_per_message": 0.149,
-    "endorsements_right": 0.834
+    "accusations_per_message": 0.179,
+    "accusations_right": 0.701,
+    "endorsements_per_message": 0.136,
+    "endorsements_right": 0.917
    },
    "morgana": {
-    "accusations_per_message": 0.074,
-    "accusations_right": 0.038,
-    "endorsements_per_message": 0.175,
-    "endorsements_right": 0.912
+    "accusations_per_message": 0.225,
+    "accusations_right": 0.061,
+    "endorsements_per_message": 0.207,
+    "endorsements_right": 0.937
    },
    "assassin": {
-    "accusations_per_message": 0.083,
-    "accusations_right": 0.046,
-    "endorsements_per_message": 0.174,
+    "accusations_per_message": 0.217,
+    "accusations_right": 0.054,
+    "endorsements_per_message": 0.19,
     "endorsements_right": 0.942
    }
   },
@@ -63,62 +63,62 @@
     "judge": 0.0,
     "intent": 0.0,
     "team": 0.0,
-    "vouch": 0.805,
+    "vouch": 0.486,
     "reply": 0.0,
     "promise": 0.0,
-    "any": 0.271
+    "any": 0.252
    },
    "merlin": {
     "judge": 0.0,
     "intent": 0.0,
     "team": 0.0,
-    "vouch": 0.793,
+    "vouch": 0.477,
     "reply": 0.0,
     "promise": 0.0,
-    "any": 0.284
+    "any": 0.264
    },
    "percival": {
     "judge": 0.0,
     "intent": 0.0,
     "team": 0.0,
-    "vouch": 0.79,
-    "reply": 0.0,
-    "promise": 0.0,
-    "any": 0.27
-   },
-   "morgana": {
-    "judge": 0.0,
-    "intent": 0.0,
-    "team": 0.0,
-    "vouch": 0.763,
-    "reply": 0.0,
-    "promise": 0.0,
-    "any": 0.28
-   },
-   "assassin": {
-    "judge": 0.0,
-    "intent": 0.0,
-    "team": 0.0,
-    "vouch": 0.729,
+    "vouch": 0.512,
     "reply": 0.0,
     "promise": 0.0,
     "any": 0.281
+   },
+   "morgana": {
+    "judge": 0.0,
+    "intent": 0.0,
+    "team": 0.0,
+    "vouch": 0.649,
+    "reply": 0.0,
+    "promise": 0.0,
+    "any": 0.355
+   },
+   "assassin": {
+    "judge": 0.0,
+    "intent": 0.0,
+    "team": 0.0,
+    "vouch": 0.616,
+    "reply": 0.0,
+    "promise": 0.0,
+    "any": 0.334
    }
   }
  },
- "runs/comm_F3c/stage3b_F/seed1/checkpoint_01000.pt": {
+ "runs/comm_v3/talk/seed1/checkpoint_03000.pt": {
   "games": 2000,
-  "good_win": 0.3785,
+  "good_win": 0.372,
   "all": {
    "form": {
-    "info_gain_nats": 0.0024,
-    "accuracy": 0.668,
-    "messages": 51246
+    "info_gain_nats": 0.0034,
+    "accuracy": 0.667,
+    "messages": 52194
    },
    "full": {
-    "info_gain_nats": 0.0448,
-    "accuracy": 0.689,
-    "messages": 51246
+    "info_gain_nats": 0.0498,
+    "accuracy": 0.695,
+    "messages": 52194
    }
   },
   "first": {
@@ -128,41 +128,41 @@
     "messages": 12000
    },
    "full": {
-    "info_gain_nats": 0.0152,
-    "accuracy": 0.678,
+    "info_gain_nats": 0.024,
+    "accuracy": 0.697,
     "messages": 12000
    }
   },
   "says": {
    "servant": {
-    "accusations_per_message": 0.124,
-    "accusations_right": 0.578,
-    "endorsements_per_message": 0.188,
-    "endorsements_right": 0.745
+    "accusations_per_message": 0.141,
+    "accusations_right": 0.555,
+    "endorsements_per_message": 0.187,
+    "endorsements_right": 0.697
    },
    "merlin": {
-    "accusations_per_message": 0.14,
-    "accusations_right": 0.753,
-    "endorsements_per_message": 0.189,
-    "endorsements_right": 0.764
+    "accusations_per_message": 0.219,
+    "accusations_right": 0.796,
+    "endorsements_per_message": 0.196,
+    "endorsements_right": 0.788
    },
    "percival": {
-    "accusations_per_message": 0.118,
-    "accusations_right": 0.56,
-    "endorsements_per_message": 0.189,
-    "endorsements_right": 0.753
+    "accusations_per_message": 0.153,
+    "accusations_right": 0.562,
+    "endorsements_per_message": 0.196,
+    "endorsements_right": 0.702
    },
    "morgana": {
-    "accusations_per_message": 0.126,
-    "accusations_right": 0.03,
-    "endorsements_per_message": 0.213,
-    "endorsements_right": 0.884
+    "accusations_per_message": 0.204,
+    "accusations_right": 0.041,
+    "endorsements_per_message": 0.212,
+    "endorsements_right": 0.852
    },
    "assassin": {
-    "accusations_per_message": 0.137,
-    "accusations_right": 0.04,
-    "endorsements_per_message": 0.21,
-    "endorsements_right": 0.884
+    "accusations_per_message": 0.169,
+    "accusations_right": 0.052,
+    "endorsements_per_message": 0.203,
+    "endorsements_right": 0.854
    }
   },
   "audit_per_game": {
@@ -170,62 +170,62 @@
     "judge": 0.0,
     "intent": 0.0,
     "team": 0.0,
-    "vouch": 1.125,
+    "vouch": 1.079,
     "reply": 0.0,
     "promise": 0.0,
-    "any": 0.398
+    "any": 0.444
    },
    "merlin": {
     "judge": 0.0,
     "intent": 0.0,
     "team": 0.0,
-    "vouch": 1.065,
+    "vouch": 0.98,
     "reply": 0.0,
     "promise": 0.0,
-    "any": 0.414
+    "any": 0.451
    },
    "percival": {
     "judge": 0.0,
     "intent": 0.0,
     "team": 0.0,
-    "vouch": 1.113,
+    "vouch": 1.105,
     "reply": 0.0,
     "promise": 0.0,
-    "any": 0.399
+    "any": 0.448
    },
    "morgana": {
     "judge": 0.0,
     "intent": 0.0,
     "team": 0.0,
-    "vouch": 1.03,
+    "vouch": 0.982,
     "reply": 0.0,
     "promise": 0.0,
-    "any": 0.412
+    "any": 0.451
    },
    "assassin": {
     "judge": 0.0,
     "intent": 0.0,
     "team": 0.0,
-    "vouch": 1.044,
+    "vouch": 0.988,
     "reply": 0.0,
     "promise": 0.0,
-    "any": 0.415
+    "any": 0.443
    }
   }
  },
- "runs/comm_F3c/stage3b_F/seed2/checkpoint_01000.pt": {
+ "runs/comm_v3/talk/seed2/checkpoint_03000.pt": {
   "games": 2000,
-  "good_win": 0.3555,
+  "good_win": 0.409,
   "all": {
    "form": {
-    "info_gain_nats": 0.0025,
-    "accuracy": 0.666,
-    "messages": 52992
+    "info_gain_nats": 0.0072,
+    "accuracy": 0.671,
+    "messages": 52692
    },
    "full": {
-    "info_gain_nats": 0.0468,
-    "accuracy": 0.693,
-    "messages": 52992
+    "info_gain_nats": 0.0621,
+    "accuracy": 0.713,
+    "messages": 52692
    }
   },
   "first": {
@@ -235,41 +235,41 @@
     "messages": 12000
    },
    "full": {
-    "info_gain_nats": 0.0102,
-    "accuracy": 0.667,
+    "info_gain_nats": 0.0107,
+    "accuracy": 0.674,
     "messages": 12000
    }
   },
   "says": {
    "servant": {
-    "accusations_per_message": 0.085,
-    "accusations_right": 0.498,
-    "endorsements_per_message": 0.167,
-    "endorsements_right": 0.658
+    "accusations_per_message": 0.114,
+    "accusations_right": 0.601,
+    "endorsements_per_message": 0.159,
+    "endorsements_right": 0.671
    },
    "merlin": {
-    "accusations_per_message": 0.094,
-    "accusations_right": 0.759,
-    "endorsements_per_message": 0.158,
-    "endorsements_right": 0.651
-   },
-   "percival": {
-    "accusations_per_message": 0.084,
-    "accusations_right": 0.499,
-    "endorsements_per_message": 0.161,
-    "endorsements_right": 0.664
-   },
-   "morgana": {
-    "accusations_per_message": 0.06,
-    "accusations_right": 0.028,
+    "accusations_per_message": 0.168,
+    "accusations_right": 0.847,
     "endorsements_per_message": 0.154,
-    "endorsements_right": 0.82
+    "endorsements_right": 0.697
+   },
+   "percival": {
+    "accusations_per_message": 0.149,
+    "accusations_right": 0.59,
+    "endorsements_per_message": 0.174,
+    "endorsements_right": 0.652
+   },
+   "morgana": {
+    "accusations_per_message": 0.219,
+    "accusations_right": 0.043,
+    "endorsements_per_message": 0.21,
+    "endorsements_right": 0.844
    },
    "assassin": {
-    "accusations_per_message": 0.063,
-    "accusations_right": 0.027,
-    "endorsements_per_message": 0.153,
-    "endorsements_right": 0.829
+    "accusations_per_message": 0.169,
+    "accusations_right": 0.034,
+    "endorsements_per_message": 0.174,
+    "endorsements_right": 0.862
    }
   },
   "audit_per_game": {
@@ -277,46 +277,46 @@
     "judge": 0.0,
     "intent": 0.0,
     "team": 0.0,
-    "vouch": 1.246,
+    "vouch": 0.865,
     "reply": 0.0,
     "promise": 0.0,
-    "any": 0.396
+    "any": 0.317
    },
    "merlin": {
     "judge": 0.0,
     "intent": 0.0,
     "team": 0.0,
-    "vouch": 1.071,
+    "vouch": 0.764,
     "reply": 0.0,
     "promise": 0.0,
-    "any": 0.4
+    "any": 0.307
    },
    "percival": {
     "judge": 0.0,
     "intent": 0.0,
     "team": 0.0,
-    "vouch": 1.177,
+    "vouch": 0.917,
     "reply": 0.0,
     "promise": 0.0,
-    "any": 0.393
+    "any": 0.351
    },
    "morgana": {
     "judge": 0.0,
     "intent": 0.0,
     "team": 0.0,
-    "vouch": 0.979,
+    "vouch": 0.878,
     "reply": 0.0,
     "promise": 0.0,
-    "any": 0.379
+    "any": 0.387
    },
    "assassin": {
     "judge": 0.0,
     "intent": 0.0,
     "team": 0.0,
-    "vouch": 0.956,
+    "vouch": 0.776,
     "reply": 0.0,
     "promise": 0.0,
-    "any": 0.383
+    "any": 0.34
    }
   }
  }

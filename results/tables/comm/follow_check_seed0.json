@@ -1,0 +1,140 @@
+{
+ "checkpoint": "runs/comm_v3/talk/seed0/checkpoint_03000.pt",
+ "games": 2000,
+ "leader not on its own proposal": [
+  0.203,
+  24182
+ ],
+ "evil speaker, claim merlin": {
+  "accused is on the first proposal": [
+   0.651,
+   475
+  ],
+  "good approve its team": [
+   0.19,
+   910
+  ],
+  "suggestion holds the leader": [
+   0.525,
+   689
+  ],
+  "suggestion proposed first": [
+   0.131,
+   689
+  ]
+ },
+ "evil speaker, claim none": {
+  "accused is on the first proposal": [
+   0.5,
+   4
+  ],
+  "good approve its team": [
+   0.562,
+   16
+  ],
+  "suggestion holds the leader": [
+   0.667,
+   9
+  ],
+  "suggestion proposed first": [
+   0.444,
+   9
+  ]
+ },
+ "evil speaker, claim percival": {
+  "accused is on the first proposal": [
+   0.563,
+   318
+  ],
+  "good approve its team": [
+   0.522,
+   1476
+  ],
+  "suggestion holds the leader": [
+   0.645,
+   847
+  ],
+  "suggestion proposed first": [
+   0.338,
+   847
+  ]
+ },
+ "evil speaker, claim servant": {
+  "accused is on the first proposal": [
+   0.578,
+   1216
+  ],
+  "good approve its team": [
+   0.458,
+   5022
+  ],
+  "suggestion holds the leader": [
+   0.597,
+   3092
+  ],
+  "suggestion proposed first": [
+   0.287,
+   3092
+  ]
+ },
+ "good speaker, claim merlin": {
+  "accused is on the first proposal": [
+   0.266,
+   854
+  ],
+  "good approve its team": [
+   0.527,
+   988
+  ],
+  "suggestion holds the leader": [
+   0.677,
+   399
+  ],
+  "suggestion proposed first": [
+   0.391,
+   399
+  ]
+ },
+ "good speaker, claim none": {
+  "accused is on the first proposal": [
+   0.5,
+   2
+  ]
+ },
+ "good speaker, claim percival": {
+  "accused is on the first proposal": [
+   0.266,
+   218
+  ],
+  "good approve its team": [
+   0.683,
+   567
+  ],
+  "suggestion holds the leader": [
+   0.587,
+   283
+  ],
+  "suggestion proposed first": [
+   0.463,
+   283
+  ]
+ },
+ "good speaker, claim servant": {
+  "accused is on the first proposal": [
+   0.294,
+   1984
+  ],
+  "good approve its team": [
+   0.677,
+   5278
+  ],
+  "suggestion holds the leader": [
+   0.621,
+   2555
+  ],
+  "suggestion proposed first": [
+   0.445,
+   2555
+  ]
+ }
+}
