@@ -268,3 +268,67 @@ def test_where_suggestions_are_a_choice_the_teacher_names_a_team_only_with_a_rea
         assert not (suggests and quest == 0)  # no record yet: no reason
         assert not (suggests and (msg[P.H_REPLY:P.H_REPLY + P.N_OTHERS] == P.Y_ENDORSE).any())  # it backs that team
     assert min(named.values()) > 0, named
+
+
+
+EIGHT = P.CommConfig(enabled=True, reply=True, promise=True, team_optional=True, merlin_may_accuse_good=True,
+                     teacher_hides_roles=True, group=True, merlin_claim=True)  # configs/comm.yaml
+
+
+def test_the_teacher_jumps_only_after_two_failed_quests_and_three_roles_do():
+    games, log = play_with_teacher(EIGHT, n=200)
+    assert all(g.done for g in games)
+    jumped = set()
+    for phase, role, speaker, known_evil, msg, game, quest, *_ in log:
+        if msg[P.H_CLAIM] != P.C_MERLIN:
+            continue
+        assert phase == Phase.DISCUSS and (game.quest_result[:quest] == 1).sum() == 2
+        accused = msg[P.H_JUDGE:P.H_JUDGE + P.N_OTHERS] == P.J_EVIL
+        assert accused.sum() == 2 and (msg[P.H_RTYPE:P.H_RTYPE + P.N_OTHERS][accused] == P.R_ROLE).all()
+        if role == Role.MERLIN:  # Merlin names the two evil players
+            assert known_evil[P._others(speaker)][accused].all()
+        if role == Role.MORGANA:  # ... and Morgana never her teammate
+            assert not known_evil[P._others(speaker)][accused].any()
+        jumped.add(role)
+    assert jumped == {int(Role.MERLIN), int(Role.PERCIVAL), int(Role.MORGANA)}
+
+
+def test_the_teacher_names_the_team_of_a_failed_quest():
+    _, log = play_with_teacher(EIGHT, n=100)
+    named = 0
+    for phase, role, speaker, known_evil, msg, game, quest, *_ in log:
+        members = msg[P.H_GROUP:P.H_GROUP + P.N_OTHERS] == P.G_IN
+        if phase != Phase.DISCUSS or not members.any():
+            continue
+        named += 1
+        failed = np.flatnonzero(game.quest_result[:quest] == 1)
+        assert any((game.quest_team[q][P._others(speaker)] == members).all() for q in failed)
+    assert named > 100
+
+
+def test_a_claimed_percival_leans_towards_his_candidates_only_where_claimants_speak_from_their_role():
+    plain = P.CommConfig(enabled=True, reply=True, promise=True, team_optional=True, teacher_hides_roles=True)
+    told = P.CommConfig(enabled=True, reply=True, promise=True, team_optional=True, teacher_hides_roles=True,
+                        claimants_speak_from_role=True)
+    seen = {False: 0, True: 0}
+    for comm in (plain, told):
+        for i in range(40):
+            teacher = TeacherSpeaker(seed=i)
+            game = AvalonGame(np.random.default_rng([3, i]), comm=comm)
+            percival = game.seat_of(Role.PERCIVAL)
+            lean = teacher.leaning(game, percival)
+            claims = teacher._draws(game)["percival_claims"]
+            if comm is plain or not claims:
+                assert lean is None
+            else:
+                assert (lean == game.private_knowledge(percival)[1]).all()
+                assert (teacher.scores(game, percival)[lean] == -0.5).all()  # nothing on record yet
+                seen[True] += 1
+            morgana = game.seat_of(Role.MORGANA)
+            fake = teacher.leaning(game, morgana)
+            if comm is told and teacher._draws(game)["morgana_claims"]:
+                assert fake.sum() == 2 and fake[game.seat_of(Role.ASSASSIN)] and not fake[morgana]
+                seen[False] += 1
+            else:
+                assert fake is None
+    assert seen[True] > 5 and seen[False] > 5

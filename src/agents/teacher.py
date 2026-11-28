@@ -25,7 +25,17 @@ competent for both teams, so that a head start from the teacher does not favor o
   protocol does not allow is dropped.
 - Claims, once, in the first round (a claim stands): everybody claims Servant, except that Percival claims
   Percival in a share of games (`claim_prob`, fixed per game) and Morgana claims Percival in the same share,
-  so that the claim alone proves nothing. Nobody claims Merlin.
+  so that the claim alone proves nothing.
+- The jump (`CommConfig.merlin_claim`): once two quests have failed, Merlin, Percival and Morgana each claim Merlin
+  in a share of games (`jump_prob`, fixed per game and role), in place of their earlier claim, so that the claim
+  alone does not show who Merlin is. A jumper accuses two players "by sight": Merlin the two evil players,
+  Percival the two most suspect players other than his two candidates, Morgana the two most suspect good players.
+- Claimants (`CommConfig.claimants_speak_from_role`): who claimed its special role speaks from what the role
+  knows, so that the claim is worth listening to: a Percival who claims Percival leans towards his two candidates
+  (and Morgana, with the same claim, towards her teammate and one good player); a Merlin who jumped never vouches
+  for an evil player and never accuses a good one.
+- Groups (where the slot is on): every speaker names the team of the most recent failed quest that the protocol
+  lets it name, "these players cannot all go together". It is the public record said aloud, the same for every role.
 - Team suggestions (everybody but the leader; the protocol leaves only the cleanest teams by the record, with the speaker):
   among those, the team with the lowest scores, ties at random. Merlin acting on his knowledge avoids evil
   players and an evil player avoids its teammate (two fails would give both away) wherever the protocol leaves
@@ -61,7 +71,7 @@ import numpy as np
 from ..comm import protocol as P
 from ..comm.protocol import good_view  # noqa: F401  (the view itself lives with the protocol's team rule)
 from ..env.game import AvalonGame
-from ..env.rules import N_PLAYERS, Phase, Role
+from ..env.rules import N_PLAYERS, WINS_NEEDED, Phase, Role
 from .base import ActResult, Request
 
 # A player's words bind its own actions (comm.protocol), so the teacher speaks only on strong evidence: an
@@ -92,10 +102,10 @@ class TeacherSpeaker:
     learn = False
 
     def __init__(self, actor=None, merlin_knowledge_prob: float = 0.5, accuse_at: float = ACCUSE_AT,
-                 vouch_at: float = VOUCH_AT, claim_prob: float = 0.5, seed: int = 0):
+                 vouch_at: float = VOUCH_AT, claim_prob: float = 0.5, jump_prob: float = 0.5, seed: int = 0):
         self.actor = actor
         self.merlin_knowledge_prob, self.accuse_at, self.vouch_at = merlin_knowledge_prob, accuse_at, vouch_at
-        self.claim_prob = claim_prob
+        self.claim_prob, self.jump_prob = claim_prob, jump_prob
         self.rng = np.random.default_rng(seed)
 
     def act(self, requests: list[Request], rng: np.random.Generator) -> ActResult:
@@ -114,7 +124,9 @@ class TeacherSpeaker:
         if roles is not game.roles:  # first message of this game, or the game was reset
             flips = {"merlin_knows": bool(self.rng.random() < self.merlin_knowledge_prob),
                      "percival_claims": bool(self.rng.random() < self.claim_prob),
-                     "morgana_claims": bool(self.rng.random() < self.claim_prob)}
+                     "morgana_claims": bool(self.rng.random() < self.claim_prob),
+                     "jumps": {int(role): bool(self.rng.random() < self.jump_prob)
+                               for role in (Role.MERLIN, Role.PERCIVAL, Role.MORGANA)}}
             draws[id(self)] = (game.roles, flips)
         return flips
 
@@ -131,16 +143,59 @@ class TeacherSpeaker:
             return P.C_PERCIVAL
         return P.C_SERVANT
 
+    def jump(self, game: AvalonGame, player: int) -> np.ndarray | None:
+        """(N_OTHERS,) bool: whom a player that claims Merlin now, or stands by that claim, accuses by sight; None
+        if it does not jump (see the module docstring)."""
+        role = int(game.roles[player])
+        if (not game.comm.merlin_claim or game.phase != Phase.DISCUSS or game.fails < WINS_NEEDED - 1
+                or not self._draws(game)["jumps"].get(role, False)):
+            return None
+        others = P._others(player)
+        known_evil, candidates = game.private_knowledge(player)
+        if role == Role.MERLIN:
+            return known_evil[others]
+        score = good_view(game, player)[others] + 1e-6 * np.arange(P.N_OTHERS)
+        score[candidates[others] if role == Role.PERCIVAL else known_evil[others]] = -np.inf
+        accuse = np.zeros(P.N_OTHERS, dtype=bool)
+        accuse[np.argsort(-score)[:2]] = True
+        return accuse
+
+    def leaning(self, game: AvalonGame, player: int) -> np.ndarray | None:
+        """(6,) bool: the two players a Percival leans towards, or None. Without `teacher_hides_roles` every
+        Percival leans towards his candidates. With it, and `claimants_speak_from_role`, only who claims Percival
+        does: Percival towards his candidates, Morgana with the same claim towards her teammate and one good
+        player (drawn once per game), so that the leaning has the same form for both."""
+        role = int(game.roles[player])
+        known_evil, candidates = game.private_knowledge(player)
+        if role == Role.PERCIVAL and not game.comm.teacher_hides_roles:
+            return candidates
+        if not game.comm.claimants_speak_from_role or game.phase != Phase.DISCUSS:
+            return None
+        draws = self._draws(game)
+        if role == Role.PERCIVAL and draws["percival_claims"]:
+            return candidates
+        if role == Role.MORGANA and draws["morgana_claims"]:
+            if "morgana_leans" not in draws:
+                good = np.flatnonzero(~known_evil)
+                draws["morgana_leans"] = int(good[int(self.rng.integers(len(good)))])
+            lean = known_evil.copy()
+            lean[player] = False
+            lean[draws["morgana_leans"]] = True
+            return lean
+        return None
+
     def scores(self, game: AvalonGame, player: int) -> np.ndarray:
         role = int(game.roles[player])
         known_evil, candidates = game.private_knowledge(player)
         s = good_view(game, player)
-        if role == Role.MERLIN and self.merlin_knows(game):
+        jumped = game.comm.claimants_speak_from_role and role == Role.MERLIN and self.jump(game, player) is not None
+        if role == Role.MERLIN and (self.merlin_knows(game) or jumped):
             s[known_evil] = np.maximum(s[known_evil], self.vouch_at + 1e-3)  # never vouch for an evil player
             s[~known_evil] = np.minimum(s[~known_evil], self.accuse_at - 1e-3)  # never accuse a good one
             return s
-        if role == Role.PERCIVAL and not game.comm.teacher_hides_roles:
-            s = s - 0.5 * candidates
+        lean = self.leaning(game, player)
+        if lean is not None:
+            s = s - 0.5 * lean
         if game.is_evil_seat(player):
             mate = known_evil.copy()
             mate[player] = False
@@ -172,6 +227,11 @@ class TeacherSpeaker:
             intent[view <= -10.0] = P.I_REQUIRE
             if game.is_evil_seat(player):
                 intent[game.private_knowledge(player)[0][others]] = P.I_NONE
+            accuse = self.jump(game, player)
+            if accuse is not None:  # the jump: a Merlin claim and two accusations by the claimed sight
+                claim = P.C_MERLIN
+                want = np.where(accuse, P.J_EVIL, np.where(want == P.J_GOOD, P.J_GOOD, 0))
+                intent[accuse] = P.I_NONE  # the accusation already binds
         self._set(msg, P.H_CLAIM, claim, ctx1)
         for r in range(P.N_OTHERS):
             self._set(msg, P.H_JUDGE + r, want[r], ctx1)
@@ -179,8 +239,12 @@ class TeacherSpeaker:
             totals = self._team_totals(game, player, full)
             reply = self._replies(totals, ctx)
             promise = self._promises(game, player, full)
+            named = np.flatnonzero(P.group_valid(msg, ctx1)[0])  # the failed quests whose team it may name
+            group = ctx["group_sets"][named[-1]] if len(named) else np.zeros(P.N_OTHERS, dtype=bool)
         for h in P.STAGE_B:  # the rationale and the reply basis are derived: their only legal value
-            if table and h == P.H_TEAM:
+            if table and h >= P.H_GROUP:
+                self._set(msg, h, int(group[h - P.H_GROUP]), ctx1)
+            elif table and h == P.H_TEAM:
                 ok = P.head_mask(h, msg, ctx1)[0]
                 if ok[0] and ok[1:].any() and not self._names_a_team(msg[0], ctx):  # a choice: nothing to add
                     msg[0, h] = 0
@@ -217,14 +281,15 @@ class TeacherSpeaker:
     def _names_a_team(msg: np.ndarray, ctx: dict) -> bool:
         """Whether a speaker that may leave the suggestion out makes one (see the module docstring)."""
         cost = ctx["team_cost"][np.isfinite(ctx["team_cost"])]
-        told_apart = len(cost) > 0 and cost.max() - cost.min() > P.TEAM_MARGIN
+        told_apart = len(cost) > 0 and cost.max() - cost.min() > P.TEAM_MARGIN  # the same reason whatever the margin
         return bool(told_apart and not (msg[P.H_REPLY:P.H_REPLY + P.N_OTHERS] == P.Y_ENDORSE).any())
 
     def _replies(self, totals: np.ndarray, ctx: dict) -> np.ndarray:
         """Desired reply per relative seat: endorse a team close to the speaker's best, else dispute (where the
         protocol finds no basis the dispute falls back to saying nothing)."""
         members = ctx["team_members"]  # rows: head values, columns: relative seats
-        best = np.min(np.where(members[:, 0], totals, np.inf))  # the best team with the speaker
+        own = members[:, 0] | bool(ctx["team_without_self"])
+        best = np.min(np.where(own, totals, np.inf))  # the best team open to the speaker (with itself, where it must)
         values = ctx["their_team"]
         good = ctx["spoke"] & (values > 0) & (totals[values] <= best + ENDORSE_MARGIN) & (totals[values] < 1000.0)
         if ctx["is_leader"] and good.any():  # the leader adopts only the cheapest
@@ -237,8 +302,9 @@ class TeacherSpeaker:
         """Desired promise per relative seat (see the module docstring)."""
         others = P._others(player)
         score = s[others]
-        if game.roles[player] == Role.PERCIVAL and not game.comm.teacher_hides_roles:  # by the record alone: his leaning would promise for both
-            score = score + 0.5 * game.private_knowledge(player)[1][others]  # candidates, and so point at Merlin
+        lean = self.leaning(game, player)
+        if lean is not None:  # by the record alone: the leaning would promise for both candidates, and so point at Merlin
+            score = score + 0.5 * lean[others]
         out = np.full(P.N_OTHERS, P.K_NONE, dtype=np.int64)
         out[(score >= PROMISE_ACCUSE_AT) & (score < self.accuse_at)] = P.K_FAIL_EVIL
         out[(score > self.vouch_at) & (score <= PROMISE_VOUCH_AT)] = P.K_SUCCESS_GOOD

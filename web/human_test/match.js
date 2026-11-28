@@ -17,7 +17,7 @@ if (FIXED_MODE) document.body.dataset.title = `mode.${FIXED_MODE}.name`;
 let plan = null;  // the team a leader named while speaking, picked for the proposal that follows: {id, quest, team}
 // What the visitor is about to say (a stance, see scripts/human_test_talk.py); the suggested team is `sel`.
 let draft = newDraft();
-function newDraft() { return {claim: null, judge: {}, veto: [], require: [], reply: {}, promise: {}, ignored: [], text: '', typed: false}; }
+function newDraft() { return {claim: null, judge: {}, veto: [], require: [], reply: {}, promise: {}, group: [], ignored: [], text: '', typed: false}; }
 // Spoken sentences: the agents' messages put into natural speech by a language model (the meaning is checked on the server).
 const spoken = () => !!S.llm && $('spoken').checked;
 
@@ -71,7 +71,7 @@ async function speak(stance) {
 }
 function heard(r) {  // what the agents would hear in a typed or spoken sentence becomes the draft
   Object.assign(draft, {claim: r.stance.claim, judge: r.stance.judge, veto: r.stance.veto, require: r.stance.require,
-                        reply: r.stance.reply || {}, promise: r.stance.promise || {}, ignored: r.ignored, typed: true});
+                        reply: r.stance.reply || {}, promise: r.stance.promise || {}, group: r.stance.group || [], ignored: r.ignored, typed: true});
   if (typeof r.text === 'string') draft.text = r.text;
   sel = new Set(r.stance.team || []);
   plan = r.propose ? {id: S.id, quest: S.quest, team: r.propose} : null;
@@ -133,6 +133,7 @@ function sentence(m, teams = {}) {
   if (m.team && m.team.length) parts.push(T('s.team', {team: I18N.seats(m.team)}));
   for (const n of m.veto || []) parts.push(T('s.veto', {n}));
   for (const n of m.require || []) parts.push(T('s.require', {n}));
+  if (m.group && m.group.length) parts.push(T('s.group', {n: I18N.seats(m.group)}));
   for (const r of m.reply || []) {
     const b = r.basis ? T('rb.' + r.basis) : '';
     parts.push(r.reply === 'endorse' ? T('s.endorse', {n: r.seat}) : T(teams[r.seat] ? 's.disputeTeam' : 's.dispute', {n: r.seat, b}));
@@ -150,7 +151,8 @@ function said(m, teams = {}) {
 }
 function draftStance() {
   const team = suggesting() && sel.size === S.team_size ? [...sel].sort((a, b) => a - b) : null;
-  return {claim: draft.claim, judge: draft.judge, team, veto: draft.veto, require: draft.require, reply: draft.reply, promise: draft.promise};
+  return {claim: draft.claim, judge: draft.judge, team, veto: draft.veto, require: draft.require, reply: draft.reply, promise: draft.promise,
+          group: [...draft.group].sort((a, b) => a - b)};
 }
 const draftMessage = () => ({...draftStance(), judge: Object.entries(draft.judge).map(([seat, judgment]) => ({seat: +seat, judgment})),
   reply: Object.entries(draft.reply).map(([seat, reply]) => ({seat: +seat, reply})),
@@ -345,7 +347,9 @@ function composer(dock) {
   manual.append(box);
   if (!evilTalk) {
     const claims = el('div', 'chips');
-    for (const [value, label] of [[null, T('say.noClaim')], ['servant', I18N.role('SERVANT')], ['percival', I18N.role('PERCIVAL')]]) {
+    const roles = [[null, T('say.noClaim')], ['servant', I18N.role('SERVANT')], ['percival', I18N.role('PERCIVAL')]];
+    if (S.say && S.say.merlin_open) roles.push(['merlin', I18N.role('MERLIN')]);
+    for (const [value, label] of roles) {
       const c = el('button', 'chip sm'); c.type = 'button'; c.textContent = value ? T('s.claim.' + value) : label;
       c.setAttribute('aria-pressed', String(draft.claim === value));
       c.addEventListener('click', () => { draft.claim = value; draft.typed = false; render(); });
@@ -358,7 +362,7 @@ function composer(dock) {
     : [[undefined, ''], ['good', T('side.good'), 'good'], ['evil', T('side.evil'), 'evil']];
   const intentStates = [['', T('say.anyTeam')], ['veto', T('say.veto'), 'evil'], ['require', T('say.require'), 'good']];
   // Replies go to the players who already spoke in this round; promises are about this round's quest.
-  const say = (!evilTalk && S.say) || {reply: [], promise: [], promised: []};
+  const say = (!evilTalk && S.say) || {reply: [], promise: [], promised: [], group_open: false};
   const spoke = Object.fromEntries(say.reply.map(o => [o.seat, o.team]));
   const promiseStates = [[undefined, T('say.none')], ...say.promise.map(k => [k, T('say.' + k), k === 'fail_evil' ? 'evil' : 'good'])];
   if (say.promised.length) {
@@ -385,6 +389,19 @@ function composer(dock) {
     rows.append(row);
   }
   box.append(rows);
+  if (say.group_open) {  // players who cannot all go together: at least one of them is evil
+    const group = el('div', 'chips');
+    group.append(el('span', 'chips-label', T('say.group')));
+    for (let s = 1; s <= 6; s++) {
+      if (s === S.human) continue;
+      const c = el('button', 'chip sm' + (draft.group.includes(s) ? ' evil' : '')); c.type = 'button'; c.textContent = String(s);
+      c.setAttribute('aria-pressed', String(draft.group.includes(s)));
+      c.setAttribute('aria-label', `${T('say.group')} ${T('seat', {n: s})}`);
+      c.addEventListener('click', () => { draft.group = draft.group.includes(s) ? draft.group.filter(x => x !== s) : [...draft.group, s]; draft.typed = false; render(); });
+      group.append(c);
+    }
+    box.append(group);
+  }
   box = top;
   box.append(manual);
   if (suggesting()) box.append(el('p', 'note', T('say.team', {k: sel.size, n: S.team_size})));
@@ -392,7 +409,8 @@ function composer(dock) {
   const heard = el('p', 'heard'); heard.textContent = T('say.heard') + sentence(draftMessage(), teamsNow());
   box.append(heard);
   for (const x of draft.ignored) if (x.why !== 'other') { const p = el('p', 'ignored'); p.textContent = `“${x.text}” — ${T('why.' + x.why)}`; box.append(p); }
-  const partial = suggesting() && sel.size > 0 && sel.size !== S.team_size;
+  if (draft.group.length === 1) box.append(el('p', 'note bad', T('say.groupMore')));
+  const partial = (suggesting() && sel.size > 0 && sel.size !== S.team_size) || draft.group.length === 1;
   const actions = el('div', 'actions');
   actions.append(btn(T('say.silent'), 'ghost', () => speak({})), btn(T('say.send'), 'primary wide', () => speak(draftStance()), partial));
   box.append(actions);

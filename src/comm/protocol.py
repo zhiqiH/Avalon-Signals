@@ -103,10 +103,10 @@ Consistency rules (enforced by masks, sampled in the order above):
       role knowledge   the claimed role's sight (unused while the Merlin claim and role names are closed);
 - everybody but the leader suggests a team (the leader's proposal follows its message); with `team_optional`
   (configs/comm.yaml) a suggestion is a choice, and a player may also name no team. The team holds the
-  speaker, nobody the speaker accuses, and is not a team the good players' vote guard would make the speaker
+  speaker (not required with `team_without_self`), nobody the speaker accuses, and is not a team the good players' vote guard would make the speaker
   reject. Among the teams this leaves, it must be one of the cleanest by the public record as a good player in
   the speaker's seat reads it (`good_view`: the public suspicion score, and what the quest results make certain
-  for a player who is good): its total may exceed the lowest total by at most `TEAM_MARGIN`. So nobody can
+  for a player who is good): its total may exceed the lowest total by at most `team_margin`. So nobody can
   suggest a team with a player the record points at while a cleaner team is open to it, and what a speaker adds
   by its choice lies among teams the record cannot tell apart. The same holds for the team a leader proposes
   (in every configuration with the team slot, also while the slot is silenced at test time);
@@ -133,8 +133,9 @@ import numpy as np
 from ..env import actions as A
 from ..env.rules import EVIL_ROLES, MAX_PROPOSALS, N_PLAYERS, N_QUESTS, QUEST_SIZES, WINS_NEEDED, Phase, Role
 
-SLOTS = ("claim", "alignment", "rationale", "team", "intent", "reply", "promise")
+SLOTS = ("claim", "alignment", "rationale", "team", "intent", "reply", "promise", "group")
 LEGACY_SLOTS = 5  # slots of the networks before reply and promise (their `slot_open` features)
+LEGACY2_SLOTS = 7  # ... and of the networks before the group slot
 
 
 @dataclass
@@ -147,6 +148,21 @@ class CommConfig:
     intent: bool = True  # (5) action intent
     reply: bool = False  # (6) replies to the earlier speakers of the round
     promise: bool = False  # (7) conditional promises about the next round's judgments
+    group: bool = False  # (8) "these players cannot all go together": at least one of a failed quest's team is evil
+    # Whether a player may claim to be Merlin, at once or later in place of its earlier claim (the "jump"). A
+    # Merlin claim lets its judgments rest on the claimed sight instead of a public record.
+    merlin_claim: bool = False
+    # Whether a named team may leave the speaker out: a suggestion, the team a leader adopts from another speaker
+    # and the team a leader proposes. False: they hold the speaker.
+    team_without_self: bool = False
+    # How much more suspicious than the cleanest open team a named or proposed team may be (the public record's
+    # hold on teams; a wider margin leaves room to act on what was said).
+    team_margin: float = 0.5
+    # How the rule teacher speaks for players who claimed their special role (with `teacher_hides_roles`): True:
+    # from what the role knows, so that a claim is worth listening to (a claimed Percival leans towards his two
+    # candidates, Morgana with the same claim towards two players of her choice; a Merlin who jumped never says
+    # what he knows to be false). False: by the public record alone, like everybody else.
+    claimants_speak_from_role: bool = False
     # Whether a player may leave the team suggestion out. False: everybody but the leader suggests a team
     # whenever one is open to it. True: a suggestion is a choice in every round, like every other slot.
     team_optional: bool = False
@@ -199,6 +215,8 @@ B_NONE, B_DEFENSE, B_JUDGMENT, B_TEAM = range(len(RBASIS_VALUES))
 PROMISE_VALUES = ("none", "fail_evil", "success_good")
 K_NONE, K_FAIL_EVIL, K_SUCCESS_GOOD = range(len(PROMISE_VALUES))
 MAX_FAIL_EVIL_PROMISES, MAX_SUCCESS_GOOD_PROMISES = 2, 3
+GROUP_VALUES = ("none", "in")
+G_NONE, G_IN = range(len(GROUP_VALUES))
 
 H_CLAIM = 0
 H_JUDGE = 1  # judge[r] is head H_JUDGE + r - 1
@@ -209,7 +227,8 @@ H_INTENT = H_TEAM + 1
 H_REPLY = H_INTENT + N_OTHERS  # heads from here on were added later (checkpoints before them: `LEGACY`)
 H_RBASIS = H_REPLY + N_OTHERS
 H_PROMISE = H_RBASIS + N_OTHERS
-N_MSG_HEADS = H_PROMISE + N_OTHERS
+H_GROUP = H_PROMISE + N_OTHERS  # added after reply and promise (checkpoints before it: `LEGACY2`)
+N_MSG_HEADS = H_GROUP + N_OTHERS
 
 MSG_HEAD_SIZES = (
     (len(CLAIM_VALUES),)
@@ -221,16 +240,19 @@ MSG_HEAD_SIZES = (
     + (len(REPLY_VALUES),) * N_OTHERS
     + (len(RBASIS_VALUES),) * N_OTHERS
     + (len(PROMISE_VALUES),) * N_OTHERS
+    + (len(GROUP_VALUES),) * N_OTHERS
 )
 MSG_HEAD_OFFSETS = tuple(int(x) for x in np.cumsum((0,) + MSG_HEAD_SIZES[:-1]))
 N_MSG_LOGITS = sum(MSG_HEAD_SIZES)
 # Sampling order. Stage A (claim, judgments) is what the later heads are conditioned on.
 STAGE_A = (H_CLAIM, *range(H_JUDGE, H_JUDGE + N_OTHERS))
 STAGE_B = (*range(H_RTYPE, H_RTYPE + N_OTHERS), *range(H_RROUND, H_RROUND + N_OTHERS),
+           *range(H_GROUP, H_GROUP + N_OTHERS),  # before what it limits: replies, the suggestion and the intents
            *range(H_REPLY, H_REPLY + N_OTHERS), *range(H_RBASIS, H_RBASIS + N_OTHERS), H_TEAM,
            *range(H_INTENT, H_INTENT + N_OTHERS), *range(H_PROMISE, H_PROMISE + N_OTHERS))
 STANCE_HEADS = (H_CLAIM, *range(H_JUDGE, H_JUDGE + N_OTHERS), H_TEAM, *range(H_INTENT, H_INTENT + N_OTHERS),
-                *range(H_REPLY, H_REPLY + N_OTHERS), *range(H_PROMISE, H_PROMISE + N_OTHERS))  # chosen, not derived
+                *range(H_REPLY, H_REPLY + N_OTHERS), *range(H_PROMISE, H_PROMISE + N_OTHERS),
+                *range(H_GROUP, H_GROUP + N_OTHERS))  # chosen, not derived
 COND_DIM = len(CLAIM_VALUES) + N_OTHERS * len(JUDGE_VALUES)
 
 # TEAM_MEMBERS[k][v, s]: team-head value v (team v-1 of size k, 0 = none) contains relative seat s.
@@ -253,7 +275,8 @@ def _others(speaker: int) -> np.ndarray:
 
 # The public record as a score, for the rule on team suggestions (also the rule players' and the teacher's view).
 BROKEN_WORD, FAILED_VOUCH = 1.0, 0.5  # suspicion per counted deed against one's words / per failed vouch
-TEAM_MARGIN = 0.5  # how much more suspicious than the cleanest open team a named team may be
+TEAM_MARGIN = 0.5  # the default of `CommConfig.team_margin`; the teacher names a team only where the record tells
+# the teams apart by more than this
 
 
 def public_suspicion(game) -> np.ndarray:
@@ -291,13 +314,15 @@ def good_view(game, player: int) -> np.ndarray:
 
 def team_costs(game, speaker: int) -> np.ndarray:
     """(1 + MAX_TEAMS,) total `good_view` score of each team-head value's team; inf for the teams not open to the
-    speaker whatever it says (without itself, or one the vote guard would make it reject) and for value 0."""
+    speaker whatever it says (without itself, unless `team_without_self`; or one the vote guard would make it
+    reject) and for value 0."""
     n = len(A.TEAMS_BY_SIZE[game.team_size])
     members = TEAM_MEMBERS[game.team_size][1:1 + n]
     view = good_view(game, speaker)
     view[speaker] = 0.0
     total = (members * view[(speaker + np.arange(N_PLAYERS)) % N_PLAYERS]).sum(axis=1)
-    total[~members[:, 0]] = np.inf
+    if not game.comm.team_without_self:
+        total[~members[:, 0]] = np.inf
     if game.word_binding:
         total[game.guarded_teams(speaker)] = np.inf
     cost = np.full(1 + A.MAX_TEAMS, np.inf)
@@ -365,6 +390,7 @@ def message_context(game, speaker: int) -> dict[str, np.ndarray]:
     """Everything the masks need about the game, for one speaker (stack several with `stack_contexts`)."""
     cfg = game.comm
     evil_talk = game.phase == Phase.EVIL_DISCUSS
+    was_merlin = False  # whether the speaker's standing claim is Merlin
     claim_ok = np.zeros(len(CLAIM_VALUES), dtype=bool)
     judge_ok = np.zeros((N_OTHERS, len(JUDGE_VALUES)), dtype=bool)
     team_ok = np.zeros(1 + A.MAX_TEAMS, dtype=bool)
@@ -377,10 +403,13 @@ def message_context(game, speaker: int) -> dict[str, np.ndarray]:
             judge_ok[np.ix_(good, EVIL_TALK_JUDGMENTS)] = True
     else:
         claim_ok[[C_SERVANT, C_PERCIVAL]] = cfg.can_speak("claim")
-        for q in range(min(game.quest, N_QUESTS)):  # a claim stands
+        claim_ok[C_MERLIN] = cfg.can_speak("claim") and cfg.merlin_claim
+        for q in range(min(game.quest, N_QUESTS)):  # a claim stands, except that it may give way to a Merlin claim
             if game.msg_log[q, speaker, H_CLAIM] > C_NONE:
                 claim_ok[1:] = False
                 claim_ok[game.msg_log[q, speaker, H_CLAIM]] = cfg.can_speak("claim")
+                claim_ok[C_MERLIN] = cfg.can_speak("claim") and cfg.merlin_claim
+                was_merlin = game.msg_log[q, speaker, H_CLAIM] == C_MERLIN
         judge_ok[:, [J_GOOD, J_EVIL]] = cfg.can_speak("alignment")
         if game.roles[speaker] == Role.MERLIN and not cfg.merlin_may_accuse_good:  # no accusing a known good player
             judge_ok[~game.private_knowledge(speaker)[0][_others(speaker)], J_EVIL] = False
@@ -435,7 +464,16 @@ def message_context(game, speaker: int) -> dict[str, np.ndarray]:
             promise_ok[~game.private_knowledge(speaker)[0][_others(speaker)], K_FAIL_EVIL] = False
         promise_ok[:, K_NONE] = promise_ok[:, 1:].any()
     forced = promised_judgments(game, speaker) if cfg.can_speak("alignment") else np.zeros(N_OTHERS, dtype=np.int64)
+    # Groups: per failed quest, its team without the speaker ("they cannot all go together": one of them is evil).
+    group = cfg.can_speak("group") and not evil_talk
+    group_sets = np.zeros((N_QUESTS, N_OTHERS), dtype=bool)
+    if group:
+        failed = np.flatnonzero(game.quest_result == 1)
+        group_sets[failed] = game.quest_team[failed][:, _others(speaker)]
+        group_sets[group_sets.sum(axis=1) < 2] = False
     return {
+        "was_merlin": np.array(bool(was_merlin)), "group": np.array(group), "group_sets": group_sets,
+        "team_margin": np.array(float(cfg.team_margin)), "team_without_self": np.array(cfg.team_without_self),
         "claim_ok": claim_ok, "judge_ok": judge_ok, "team_ok": team_ok, "team_members": TEAM_MEMBERS[size],
         "team_cost": team_cost,
         "reply": np.array(reply), "spoke": spoke, "their_dir": their_dir, "their_team": their_team,
@@ -503,12 +541,13 @@ def head_mask(h: int, msg: np.ndarray, ctx: dict[str, np.ndarray]) -> np.ndarray
         # Turning against one's earlier judgment needs a new record pointing the new way.
         prev = ctx["prev_dir"][:, r]
         new_record = ctx["fresh"][:, r].any(axis=(1, 3))  # (batch, direction)
+        jump = merlin_sight & ~ctx["was_merlin"]  # the message in which the speaker first claims Merlin
         for v in range(1, len(JUDGE_VALUES)):
             d = JUDGE_DIR[v]
             sight = (merlin_sight if v in (J_GOOD, J_EVIL) else percival_sight if v in (J_MERLIN, J_MORGANA)
                      else np.zeros(n, dtype=bool))
             ok[:, v] &= ctx["basis"][:, r, d] | sight
-            ok[:, v] &= (prev < 0) | (prev == d) | new_record[:, d]
+            ok[:, v] &= (prev < 0) | (prev == d) | new_record[:, d] | (jump & sight)
         last_chance = unnamed & ok[:, J_MERLIN] & ~ctx["judge_ok"][:, r + 1:, J_MERLIN].any(axis=1)
         ok[last_chance] = False
         ok[last_chance, J_MERLIN] = True
@@ -532,7 +571,8 @@ def head_mask(h: int, msg: np.ndarray, ctx: dict[str, np.ndarray]) -> np.ndarray
         derived = np.where(found, np.array(RECORD_TYPES)[k], R_NONE)
         merlin_sight = np.isin(judge, (J_GOOD, J_EVIL)) & (claim == C_MERLIN)
         percival_sight = np.isin(judge, (J_MERLIN, J_MORGANA)) & (claim == C_PERCIVAL)
-        derived[~flipped & ctx["role_knowledge"] & (merlin_sight | percival_sight)] = R_ROLE
+        jump = (claim == C_MERLIN) & ~ctx["was_merlin"]  # a jump turns earlier judgments by the claimed sight
+        derived[(~flipped | (jump & merlin_sight)) & ctx["role_knowledge"] & (merlin_sight | percival_sight)] = R_ROLE
         ok = np.zeros((n, len(RATIONALE_TYPES)), dtype=bool)
         ok[rows, derived] = judged
         return ok
@@ -550,12 +590,16 @@ def head_mask(h: int, msg: np.ndarray, ctx: dict[str, np.ndarray]) -> np.ndarray
         ok[rows, latest] = cited.any(axis=1)
         return ok
     accused = _accused_after(ctx["prev_accused"], msg[:, H_JUDGE:H_JUDGE + N_OTHERS])  # relative seats 1..5
+    if h >= H_GROUP:
+        return _group_mask(h - H_GROUP, msg, ctx, accused)
     endorsed, disputed = _reply_teams(msg, ctx)
+    blocked = _group_teams(msg, ctx)  # the teams its group statement makes it reject: like disputed ones
+    disputed = disputed | blocked
     if h == H_TEAM:  # one of the cleanest teams open to the speaker; nothing only if none is open
         open_ = ctx["team_ok"] & ~(ctx["team_members"][:, :, 1:] & accused[:, None, :]).any(axis=-1) & ~disputed
         open_[:, 0] = False
         cost = np.where(open_, ctx["team_cost"], np.inf)
-        ok = open_ & (cost <= cost.min(axis=1, keepdims=True) + TEAM_MARGIN)
+        ok = open_ & (cost <= cost.min(axis=1, keepdims=True) + ctx["team_margin"][:, None])
         ok[:, 0] = ~ok.any(axis=1) | ctx["team_optional"]
         return ok
     if h >= H_PROMISE:
@@ -625,15 +669,17 @@ def _reply_mask(h: int, msg: np.ndarray, ctx: dict[str, np.ndarray], accused: np
         return ok
     heard = ctx["reply"] & ctx["spoke"][:, r]
     endorsed, disputed = _reply_teams(msg, ctx, upto=r)  # the replies before this one
+    disputed = disputed | _group_teams(msg, ctx)  # ... and the teams its group statement rules out
     ok = np.zeros((n, len(REPLY_VALUES)), dtype=bool)
     ok[:, Y_NONE] = heard
     endorse = heard & (value > 0) & ~clash & ~accused_me & ~team_accused & ~ctx["guarded"][rows, value]
     endorse &= ~disputed[rows, value]
-    # The leader endorses by adopting the team: one that holds it and is among the cleanest open to it.
+    # The leader endorses by adopting the team: one among the cleanest open to it (with itself, unless
+    # `team_without_self`).
     open_ = np.isfinite(ctx["lead_cost"]) & ~(ctx["team_members"][:, :, 1:] & accused[:, None, :]).any(axis=-1)
     open_[:, 0] = False
     cost = np.where(open_, ctx["lead_cost"], np.inf)
-    clean = open_ & (cost <= cost.min(axis=1, keepdims=True) + TEAM_MARGIN)
+    clean = open_ & (cost <= cost.min(axis=1, keepdims=True) + ctx["team_margin"][:, None])
     adopts = clean[rows, value] & (~endorsed.any(axis=1) | endorsed[rows, value])
     ok[:, Y_ENDORSE] = endorse & (~ctx["is_leader"] | adopts)
     # A disputed team cannot be proposed, so a dispute must leave some team that holds nobody accused.
@@ -641,6 +687,46 @@ def _reply_mask(h: int, msg: np.ndarray, ctx: dict[str, np.ndarray], accused: np
     left = teams.any(axis=-1) & ~(teams[:, :, 1:] & accused[:, None, :]).any(axis=-1) & ~disputed[:, 1:]
     left &= np.arange(1, 1 + A.MAX_TEAMS)[None, :] != value[:, None]
     ok[:, Y_DISPUTE] = heard & (accused_me | clash | team_accused) & ~endorsed[rows, value] & left.any(axis=1)
+    return ok
+
+
+def _group_teams(msg: np.ndarray, ctx: dict[str, np.ndarray]) -> np.ndarray:
+    """(batch, 1 + MAX_TEAMS) team-head values of the teams that hold every player of the message's group (the
+    teams the speaker will neither propose nor approve); none without a group of at least two."""
+    members = msg[:, H_GROUP:H_GROUP + N_OTHERS] == G_IN
+    holds_all = (ctx["team_members"][:, :, 1:] | ~members[:, None, :]).all(axis=-1)
+    blocked = holds_all & (members.sum(axis=1) >= 2)[:, None]
+    blocked[:, 0] = False
+    return blocked
+
+
+def group_valid(msg: np.ndarray, ctx: dict[str, np.ndarray], accused: np.ndarray | None = None) -> np.ndarray:
+    """(batch, quest): whether the speaker may name the group of each quest (`ctx["group_sets"]`) after the claim
+    and judgments in `msg`."""
+    if accused is None:
+        accused = _accused_after(ctx["prev_accused"], msg[:, H_JUDGE:H_JUDGE + N_OTHERS])
+    sets = ctx["group_sets"]
+    judged_good = np.isin(msg[:, H_JUDGE:H_JUDGE + N_OTHERS], GOOD_JUDGMENTS)
+    teams = ctx["team_members"][:, 1:, 1:]  # (batch, team, seat)
+    real = ctx["team_members"][:, 1:].any(axis=-1)
+    free = real & ~(teams & accused[:, None, :]).any(axis=-1)
+    holds_all = (teams[:, None, :, :] | ~sets[:, :, None, :]).all(axis=-1)  # (batch, quest, team)
+    valid = (sets.sum(axis=-1) >= 2) & ~(sets <= judged_good[:, None, :]).all(axis=-1)
+    return valid & (free[:, None, :] & ~holds_all).any(axis=-1) & ctx["group"][:, None]
+
+
+def _group_mask(r: int, msg: np.ndarray, ctx: dict[str, np.ndarray], accused: np.ndarray) -> np.ndarray:
+    """Legal values of the group head of relative seat r + 1: the group is empty or the team of a failed quest
+    without the speaker (at least two players), the speaker has not called all of them good in this message, and
+    some team of the current size holds nobody it accuses and not the whole group."""
+    n = len(msg)
+    sets = ctx["group_sets"]  # (batch, quest, seat)
+    valid = group_valid(msg, ctx, accused)
+    prefix = msg[:, H_GROUP:H_GROUP + r] == G_IN
+    valid &= (sets[:, :, :r] == prefix[:, None, :]).all(axis=-1)
+    ok = np.zeros((n, len(GROUP_VALUES)), dtype=bool)
+    ok[:, G_IN] = (valid & sets[:, :, r]).any(axis=1)
+    ok[:, G_NONE] = ctx["group"] & (~prefix.any(axis=1) | (valid & ~sets[:, :, r]).any(axis=1))
     return ok
 
 
@@ -683,6 +769,16 @@ def word_bounds(game, player: int) -> tuple[np.ndarray, np.ndarray]:
     return banned, required
 
 
+def group_of(game, player: int) -> np.ndarray | None:
+    """(6,) bool over absolute seats: the players `player` said cannot all go together in this round, or None."""
+    members = game.msg_log[game.quest, player, H_GROUP:H_GROUP + N_OTHERS] == G_IN
+    if members.sum() < 2:
+        return None
+    out = np.zeros(N_PLAYERS, dtype=bool)
+    out[_others(player)] = members
+    return out
+
+
 def reply_teams(game, player: int) -> tuple[list[np.ndarray], list[np.ndarray]]:
     """(endorsed, disputed): the absolute teams `player`'s replies of this round endorse / dispute."""
     endorsed, disputed = [], []
@@ -709,6 +805,9 @@ def word_teams(game, player: int) -> np.ndarray:
     absolute[:, frame] = members
     for team in disputed:
         ok &= ~(absolute == team).all(axis=1)
+    group = group_of(game, player)
+    if group is not None:  # not a team with the whole group
+        ok &= ~(absolute | ~group).all(axis=1)
     if endorsed and player == game.leader and game.attempt == 0:  # the round's leader adopted a team
         ok &= np.any([(absolute == team).all(axis=1) for team in endorsed], axis=0)
     return ok
@@ -718,7 +817,7 @@ def clean_teams(game, player: int) -> np.ndarray:
     """(number of teams of the current size,) bool: the cleanest teams by the record that `player`'s words leave it."""
     n = len(A.TEAMS_BY_SIZE[game.team_size])
     cost = np.where(word_teams(game, player), team_costs(game, player)[1:1 + n], np.inf)
-    return np.isfinite(cost) & (cost <= cost.min() + TEAM_MARGIN)
+    return np.isfinite(cost) & (cost <= cost.min() + game.comm.team_margin)
 
 
 def named_merlin(game, player: int) -> int | None:
@@ -736,7 +835,10 @@ def word_vote(game, player: int) -> bool | None:
         return None  # the forced fifth proposal tests nobody's word
     banned, required = word_bounds(game, player)
     endorsed, disputed = reply_teams(game, player)
+    group = group_of(game, player)
     if (game.team & banned).any() or (required & ~game.team).any() or _holds(disputed, game.team):
+        return False
+    if group is not None and (game.team | ~group).all():
         return False
     if is_own_suggestion(game, player) or _holds(endorsed, game.team):
         return True
@@ -764,7 +866,10 @@ def backs_against_word(game, player: int) -> tuple[bool, bool]:
     on_team = game.team[_others(player)]
     intents = msg[H_INTENT:H_INTENT + N_OTHERS]
     judged_evil = np.isin(msg[H_JUDGE:H_JUDGE + N_OTHERS], EVIL_JUDGMENTS)
-    return bool((judged_evil & on_team).any()), bool((((intents == I_VETO) & on_team) | ((intents == I_REQUIRE) & ~on_team)).any())
+    group = msg[H_GROUP:H_GROUP + N_OTHERS] == G_IN  # a group statement is a vote condition: counted with the intents
+    whole_group = group.sum() >= 2 and bool(on_team[group].all())
+    broken = (((intents == I_VETO) & on_team) | ((intents == I_REQUIRE) & ~on_team)).any()
+    return bool((judged_evil & on_team).any()), bool(broken or whole_group)
 
 
 def against_reply(game, player: int, backs: bool) -> bool:
@@ -816,8 +921,12 @@ def forced_message(ctx: dict[str, np.ndarray]) -> np.ndarray | None:
         return None
     if (ctx["reply"] and ctx["spoke"].any()) or ctx["promise_ok"].any():
         return None
+    if ctx["group"] and (ctx["group_sets"].sum(axis=-1) >= 2).any():
+        return None
     msg = np.full(N_MSG_HEADS, -1, dtype=np.int8)
     msg[[H_CLAIM, *range(H_JUDGE, H_JUDGE + N_OTHERS), H_TEAM, *range(H_INTENT, H_INTENT + N_OTHERS)]] = 0
+    if ctx["group"]:
+        msg[H_GROUP:H_GROUP + N_OTHERS] = G_NONE
     return msg
 
 
@@ -845,22 +954,24 @@ def check_message(game, speaker: int, msg: np.ndarray, free: bool = False) -> No
         raise ValueError(f"a message must have shape ({N_MSG_HEADS},), got {msg.shape}")
     rebuilt = free_message(game, speaker, msg[H_CLAIM], msg[H_JUDGE:H_JUDGE + N_OTHERS], msg[H_TEAM],
                            msg[H_INTENT:H_INTENT + N_OTHERS], msg[H_REPLY:H_REPLY + N_OTHERS].clip(0),
-                           msg[H_PROMISE:H_PROMISE + N_OTHERS].clip(0))
+                           msg[H_PROMISE:H_PROMISE + N_OTHERS].clip(0), msg[H_GROUP:H_GROUP + N_OTHERS].clip(0))
     if not np.array_equal(rebuilt, msg):
         raise ValueError("the derived heads (rationale, reply basis) of a free message must be the derived ones")
 
 
 def free_message(game, speaker: int, claim: int = 0, judgments=(), team: int = 0, intents=(), replies=(),
-                 promises=()) -> np.ndarray:
+                 promises=(), group=()) -> np.ndarray:
     """The message of a seat the rules do not bind (`AvalonGame.free_seats`), from any stance the heads can hold:
-    `judgments`, `intents`, `replies` and `promises` are per relative seat 1, 2, ... (none for the seats left
-    out). A reply can only answer a player who already spoke in this round, and replies and promises only where
-    their slots are open. The rationale and the reply basis are still derived, from the stance and the record: a
+    `judgments`, `intents`, `replies`, `promises` and `group` (1 for the players that cannot all go together) are
+    per relative seat 1, 2, ... (none for the seats left out). A reply can only answer a player who already spoke
+    in this round, and replies, promises and a group only where their slots are open; a group is any two or more
+    players, whatever the record says. The rationale and the reply basis are still derived, from the stance and the record: a
     judgment the record does not support has no rationale, a dispute without a basis has none."""
     ctx = stack_contexts([message_context(game, speaker)])
     msg = np.full((1, N_MSG_HEADS), -1, dtype=np.int64)
     msg[0, [H_CLAIM, H_TEAM]] = claim, team
-    for h0, values in ((H_JUDGE, judgments), (H_INTENT, intents), (H_REPLY, replies), (H_PROMISE, promises)):
+    for h0, values in ((H_JUDGE, judgments), (H_INTENT, intents), (H_REPLY, replies), (H_PROMISE, promises),
+                       (H_GROUP, group)):
         msg[0, h0:h0 + N_OTHERS] = 0
         msg[0, h0:h0 + len(values)] = values
     stance = list(STANCE_HEADS)
@@ -875,8 +986,13 @@ def free_message(game, speaker: int, claim: int = 0, judgments=(), team: int = 0
     if ((msg[0, H_REPLY:H_REPLY + N_OTHERS] > 0) & ~answerable).any() or (
             (msg[0, H_PROMISE:H_PROMISE + N_OTHERS] > 0) & ~promising).any():
         raise ValueError("a free message replies to a player who has not spoken, or uses a closed slot")
+    grouped = msg[0, H_GROUP:H_GROUP + N_OTHERS] > 0
+    if grouped.any() and (not ctx["group"][0] or grouped.sum() < 2):
+        raise ValueError("a free message names a group of one player, or the group slot is closed")
     msg[0, H_REPLY:H_REPLY + N_OTHERS][~answerable] = -1  # nobody to answer: no head
     msg[0, H_PROMISE:H_PROMISE + N_OTHERS][~promising] = -1
+    if not ctx["group"][0]:
+        msg[0, H_GROUP:H_GROUP + N_OTHERS] = -1
     for h in (*range(H_RTYPE, H_TEAM), *range(H_RBASIS, H_RBASIS + N_OTHERS)):
         ok = head_mask(h, msg, ctx)[0]
         msg[0, h] = np.flatnonzero(ok)[0] if ok.any() else -1
@@ -899,6 +1015,8 @@ _MSG_FIELDS = [
     ("reply", N_PLAYERS * (len(REPLY_VALUES) - 1)),
     ("rbasis", N_PLAYERS * (len(RBASIS_VALUES) - 1)),
     ("promise", N_PLAYERS * (len(PROMISE_VALUES) - 1)),
+    # Added with the group slot (appended again: `LEGACY2`).
+    ("group", N_PLAYERS * (len(GROUP_VALUES) - 1)),
 ]
 MSG_LAYOUT: dict[str, slice] = {}
 _o = 0
@@ -908,7 +1026,7 @@ for _name, _size in _MSG_FIELDS:
 MSG_FEAT_DIM = _o
 _SEAT_FIELDS = {"judge": len(JUDGE_VALUES) - 1, "rtype": len(RATIONALE_TYPES) - 1, "rround": N_QUESTS, "team": 1,
                 "intent": len(INTENT_VALUES) - 1, "reply": len(REPLY_VALUES) - 1, "rbasis": len(RBASIS_VALUES) - 1,
-                "promise": len(PROMISE_VALUES) - 1}
+                "promise": len(PROMISE_VALUES) - 1, "group": len(GROUP_VALUES) - 1}
 N_MSG_SLOTS = N_QUESTS * N_PLAYERS + N_PLAYERS  # one discussion per quest x speaker, then the evil talk by speaker
 
 _COMM_FIELDS = [
@@ -917,8 +1035,11 @@ _COMM_FIELDS = [
     ("spoken", N_PLAYERS),  # who has already spoken in the current discussion
     ("audit", N_PLAYERS * LEGACY_AUDIT * AUDIT_LEVELS),  # per player: word-against-deed counts, as thresholds
     # Added with the reply and promise slots (appended: the global features of earlier networks are a prefix).
-    ("slot_open_x", len(SLOTS) - LEGACY_SLOTS),
+    ("slot_open_x", LEGACY2_SLOTS - LEGACY_SLOTS),
     ("audit_x", N_PLAYERS * (len(AUDIT) - LEGACY_AUDIT) * AUDIT_LEVELS),
+    # Added with the group slot and the Merlin claim (appended again).
+    ("slot_open_y", len(SLOTS) - LEGACY2_SLOTS),
+    ("merlin_claim", 1),  # whether a Merlin claim is open in this configuration
 ]
 COMM_LAYOUT: dict[str, slice] = {}
 _o = 0
@@ -935,6 +1056,12 @@ LEGACY = {
     "msg_feat_dim": MSG_LAYOUT["intent"].stop,
     "comm_global_dim": COMM_LAYOUT["audit"].stop,
     "n_msg_logits": sum(MSG_HEAD_SIZES[:H_REPLY]),
+}
+# ... and of the networks trained before the group slot and the Merlin claim (prefixes in the same way).
+LEGACY2 = {
+    "msg_feat_dim": MSG_LAYOUT["promise"].stop,
+    "comm_global_dim": COMM_LAYOUT["audit_x"].stop,
+    "n_msg_logits": sum(MSG_HEAD_SIZES[:H_GROUP]),
 }
 
 
@@ -968,7 +1095,8 @@ def message_features(speaker: int, msg: np.ndarray, team_size: int) -> np.ndarra
             f[MSG_LAYOUT["rtype"].start + _SEAT_FIELDS["rtype"] * seat + msg[H_RTYPE + r] - 1] = 1
         if msg[H_RROUND + r] >= 0:
             f[MSG_LAYOUT["rround"].start + N_QUESTS * seat + msg[H_RROUND + r]] = 1
-        for name, h in (("intent", H_INTENT), ("reply", H_REPLY), ("rbasis", H_RBASIS), ("promise", H_PROMISE)):
+        for name, h in (("intent", H_INTENT), ("reply", H_REPLY), ("rbasis", H_RBASIS), ("promise", H_PROMISE),
+                        ("group", H_GROUP)):
             if msg[h + r] > 0:
                 f[MSG_LAYOUT[name].start + _SEAT_FIELDS[name] * seat + msg[h + r] - 1] = 1
     if msg[H_TEAM] > 0:
@@ -983,7 +1111,9 @@ def encode_comm(game, player: int) -> np.ndarray:
     cfg = game.comm
     is_open = [cfg.is_open(s) for s in SLOTS]
     out[COMM_LAYOUT["slot_open"]] = is_open[:LEGACY_SLOTS]
-    out[COMM_LAYOUT["slot_open_x"]] = is_open[LEGACY_SLOTS:]
+    out[COMM_LAYOUT["slot_open_x"]] = is_open[LEGACY_SLOTS:LEGACY2_SLOTS]
+    out[COMM_LAYOUT["slot_open_y"]] = is_open[LEGACY2_SLOTS:]
+    out[COMM_LAYOUT["merlin_claim"]] = cfg.enabled and cfg.claim and cfg.merlin_claim
     if not cfg.enabled:
         return out
     perm = (player + np.arange(N_PLAYERS)) % N_PLAYERS
@@ -1033,4 +1163,7 @@ def decode_message(msg: np.ndarray, speaker: int, team_size: int) -> dict:
                 for r, seat in enumerate(_others(speaker)) if msg[H_PROMISE + r] > 0}
     if promises:
         out["promises"] = promises
+    group = [int(seat) for r, seat in enumerate(_others(speaker)) if msg[H_GROUP + r] > 0]
+    if group:
+        out["group"] = group  # these players cannot all go together: at least one of them is evil
     return out

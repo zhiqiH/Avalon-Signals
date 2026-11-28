@@ -1,15 +1,16 @@
 """Human test, speech: what the human says as a stance the agents can hear, and the agents' messages for the page.
 
 The agents talk in the slot protocol (src/comm/protocol.py): five slots, and with the extended configuration
-also replies and conditional promises. The human's seat is free (`AvalonGame.free_seats`): no rule limits what it
+also replies, conditional promises, a claim to be Merlin and a group of players who cannot all go together. The human's seat is free (`AvalonGame.free_seats`): no rule limits what it
 says or does, and its deeds against its words are only counted in the public audit.
 A stance is the part of a human's speech the agents hear, in seats 1-6:
 
-    {"claim": "servant" | "percival" | None,
+    {"claim": "servant" | "percival" | "merlin" | None,
      "judge": {"3": "evil" | "good"}            (before the assassination: "merlin" | "percival" | "servant")
      "team": [1, 2, 5] | None, "veto": [3], "require": [6],
      "reply": {"2": "endorse" | "dispute"}      (only to players who already spoke in this round)
-     "promise": {"4": "fail_evil" | "success_good"}}   (what it will call that player after this round's quest)
+     "promise": {"4": "fail_evil" | "success_good"},   (what it will call that player after this round's quest)
+     "group": [2, 4]}                           (two or more players who cannot all go together: at least one is evil)
 
 `parse` fills a stance from typed text by fixed rules (Chinese and English). Only clear statements are passed on:
 hedged ones ("3号有点怪", "maybe 3 is bad") are left out and reported back, so the visitor sees what the agents
@@ -28,13 +29,13 @@ from src.env.rules import N_PLAYERS, Phase
 
 JUDGE = {"good": P.J_GOOD, "evil": P.J_EVIL, "merlin": P.J_MERLIN, "percival": P.J_PERCIVAL, "servant": P.J_SERVANT}
 TABLE_JUDGMENTS, EVIL_TALK_JUDGMENTS = ("good", "evil"), ("merlin", "percival", "servant")
-CLAIM = {"servant": P.C_SERVANT, "percival": P.C_PERCIVAL}
+CLAIM = {"servant": P.C_SERVANT, "percival": P.C_PERCIVAL, "merlin": P.C_MERLIN}
 REPLY = {"endorse": P.Y_ENDORSE, "dispute": P.Y_DISPUTE}
 PROMISE = {"fail_evil": P.K_FAIL_EVIL, "success_good": P.K_SUCCESS_GOOD}
 
 
 def empty_stance() -> dict:
-    return {"claim": None, "judge": {}, "team": None, "veto": [], "require": [], "reply": {}, "promise": {}}
+    return {"claim": None, "judge": {}, "team": None, "veto": [], "require": [], "reply": {}, "promise": {}, "group": []}
 
 
 def openings(game: AvalonGame, human: int) -> dict:
@@ -42,11 +43,14 @@ def openings(game: AvalonGame, human: int) -> dict:
     "reply_open": whether the agents at this table hear replies at all;
     "reply": the earlier speakers of this round and the team each suggested (None: no team, nothing to endorse);
     "promise": the promises open in this round ("fail_evil", "success_good");
-    "promised": the judgments that the human's promises of the last round call for now (not enforced)."""
-    out = {"reply_open": False, "reply": [], "promise": [], "promised": []}
+    "promised": the judgments that the human's promises of the last round call for now (not enforced);
+    "merlin_open", "group_open": whether these agents hear a claim to be Merlin / a group that cannot go together."""
+    out = {"reply_open": False, "reply": [], "promise": [], "promised": [], "merlin_open": False, "group_open": False}
     if game.phase != Phase.DISCUSS:
         return out
     ctx = P.message_context(game, human)
+    out["merlin_open"] = bool(game.comm.can_speak("claim") and game.comm.merlin_claim)
+    out["group_open"] = bool(ctx["group"])
     if ctx["reply"]:
         out["reply_open"] = True
         for seat in game.speakers[:game.speak_idx]:
@@ -71,6 +75,7 @@ def message_view(decoded: dict) -> dict:
         "require": [int(s) + 1 for s, v in intents.items() if v == "require"],
         "reply": [{"seat": int(s) + 1, "reply": e["reply"], "basis": e.get("basis")} for s, e in decoded.get("replies", {}).items()],
         "promise": [{"seat": int(s) + 1, "promise": v} for s, v in decoded.get("promises", {}).items()],
+        "group": sorted(int(s) + 1 for s in decoded.get("group", [])),
     }
 
 
@@ -97,6 +102,14 @@ def clean_stance(data, game: AvalonGame, human: int) -> dict:
     if data.get("claim") not in (None, *CLAIM):
         raise ValueError("发言里的身份不正确。")
     stance["claim"] = data.get("claim")
+    open_ = openings(game, human)
+    if stance["claim"] == "merlin" and not open_["merlin_open"]:
+        raise ValueError("这张桌子的 AI 听不懂自称梅林。")
+    stance["group"] = seats(data.get("group") or [])
+    if stance["group"] and not open_["group_open"]:
+        raise ValueError("这张桌子的 AI 听不懂“不能同时上车”。")
+    if len(stance["group"]) == 1:
+        raise ValueError("“不能同时上车”至少要说两名其他玩家。")
     stance["veto"], stance["require"] = seats(data.get("veto") or []), seats(data.get("require") or [])
     if set(stance["veto"]) & set(stance["require"]):
         raise ValueError("同一名玩家不能既不要又必须带上。")
@@ -107,7 +120,6 @@ def clean_stance(data, game: AvalonGame, human: int) -> dict:
         if not isinstance(team, list) or any(type(s) is not int or s not in range(1, N_PLAYERS + 1) for s in team) or len(set(team)) != game.team_size:
             raise ValueError(f"推荐的队伍需要 {game.team_size} 人。")
         stance["team"] = sorted(team)
-    open_ = openings(game, human)
     teams = {o["seat"]: o["team"] for o in open_["reply"]}
     reply, promise = data.get("reply") or {}, data.get("promise") or {}
     if not isinstance(reply, dict) or any(not str(s).isdigit() or int(s) not in others or v not in REPLY for s, v in reply.items()):
@@ -129,7 +141,7 @@ def clean_stance(data, game: AvalonGame, human: int) -> dict:
 def stance_message(game: AvalonGame, human: int, stance: dict) -> np.ndarray:
     """The protocol message of a (clean) stance."""
     rel = lambda seat: (int(seat) - 1 - human) % N_PLAYERS  # noqa: E731
-    judgments, intents, replies, promises = (np.zeros(N_PLAYERS - 1, dtype=np.int64) for _ in range(4))
+    judgments, intents, replies, promises, group = (np.zeros(N_PLAYERS - 1, dtype=np.int64) for _ in range(5))
     for seat, value in stance["judge"].items():
         judgments[rel(seat) - 1] = JUDGE[value]
     for seat in stance["veto"]:
@@ -140,8 +152,11 @@ def stance_message(game: AvalonGame, human: int, stance: dict) -> np.ndarray:
         replies[rel(seat) - 1] = REPLY[value]
     for seat, value in stance["promise"].items():
         promises[rel(seat) - 1] = PROMISE[value]
+    for seat in stance.get("group") or []:
+        group[rel(seat) - 1] = P.G_IN
     team = 1 + A.TEAM_INDEX[game.team_size][tuple(sorted(rel(s) for s in stance["team"]))] if stance["team"] else 0
-    return P.free_message(game, human, CLAIM.get(stance["claim"], P.C_NONE), judgments, team, intents, replies, promises)
+    return P.free_message(game, human, CLAIM.get(stance["claim"], P.C_NONE), judgments, team, intents, replies, promises,
+                          group if group.any() else ())
 
 
 # ---------------------------------------------------------------------- typed text -> stance (fixed rules)
@@ -161,6 +176,10 @@ _VETO = re.compile(r"(?:有|带|含|带着|上了?).*(?:不投|不赞成|反对|
                    r"reject (?:any |every |all )?(?:teams? )?with|\bveto\b|no teams? with|not with|don'?t (?:take|bring|include)|do not (?:take|bring|include)")
 _TEAM = re.compile(r"推荐|建议|提议|我想要?上|应该上|可以上|上车|suggest|recommend|propose|\bsend\b|go with|let'?s take|should go")
 _CLAIM = re.compile(r"我(?:是|就是|的身份是|跳)\s*(?:一个|个)?\s*(忠臣|派西维尔|派西|梅林)|\bi(?:'m| am)\s+(?:a |the )?(?:loyal )?(servant|percival|merlin)")
+# Several players who cannot all go together: at least one of them is evil, without saying which.
+_GROUP = re.compile(r"不(?:能|可以|要)(?:同时|一起|都)|(?:至少|里|中|之间|有|出)(?:有)?一(?:个|张|名|位)?(?:是)?(?:坏|狼)|一好一坏|"
+                    r"(?:one|either) of .*(?:evil|bad|spy|spies)|at least one .*(?:evil|bad|spy)|"
+                    r"can(?:'?t|not) (?:both|all) (?:go|be)|(?:not|n'?t) (?:both|all) (?:go|be on)|(?:not|n'?t) go together")
 _POLAR = [  # checked in order: the negations first
     ("good", re.compile(r"不是(?:坏人|狼|坏的)|不像(?:坏人|狼)|(?:\bnot|n'?t) (?:evil|bad|a spy|sus)")),
     ("evil", re.compile(r"不是好人|不像好人|不可信|不能信|不信|(?:\bnot|n'?t) (?:good|clean)|(?:don'?t|do not|can'?t|cannot) trust")),
@@ -247,7 +266,7 @@ def parse(text: str, game: AvalonGame, human: int) -> dict:
         elif (claim := _CLAIM.search(clause)):
             role = next(g for g in claim.groups() if g)
             role = {"忠臣": "servant", "派西维尔": "percival", "派西": "percival", "梅林": "merlin"}.get(role, role)
-            if role == "merlin":
+            if role == "merlin" and not open_["merlin_open"]:
                 why = "merlin_claim"
             else:
                 stance["claim"], why = role, None
@@ -261,6 +280,15 @@ def parse(text: str, game: AvalonGame, human: int) -> dict:
             else:
                 stance["reply"].update({str(s): reply for s in others})
                 why = None
+        elif len(others) >= 2 and _GROUP.search(clause):
+            if _SOFT.search(clause):
+                why = "soft"
+            elif not open_["group_open"]:
+                why = "group"
+            elif stance["group"] and stance["group"] != sorted(set(others)):
+                why = "group_more"
+            else:
+                stance["group"], why = sorted(set(others)), None
         elif others and _REQUIRE.search(clause):
             stance["require"] = sorted(set(stance["require"]) | set(others))
             why = None

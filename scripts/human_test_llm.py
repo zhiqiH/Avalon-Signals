@@ -36,7 +36,7 @@ MAX_TEXT, MAX_AUDIO = 300, 2_000_000  # characters of one speech; bytes of one r
 AUDIO_TYPES = {"audio/webm": "webm", "audio/mp4": "mp4", "audio/ogg": "ogg", "audio/wav": "wav", "audio/mpeg": "mp3",
                "audio/x-m4a": "m4a", "audio/aac": "m4a", "video/webm": "webm", "video/mp4": "mp4"}
 KINDS = ("claim", "judge", "team", "veto", "require", "reply", "promise", "group", "soft", "other")
-VALUES = ("servant", "percival", "merlin", "good", "evil", "endorse", "dispute", "fail_evil", "success_good")
+VALUES = ("servant", "percival", "merlin", "good", "evil", "endorse", "dispute", "fail_evil", "success_good", "one_evil")
 SCHEMA = {"type": "object", "additionalProperties": False, "required": ["items"], "properties": {"items": {
     "type": "array", "items": {"type": "object", "additionalProperties": False, "required": ["kind", "seats", "value", "quote"],
                                "properties": {"kind": {"type": "string", "enum": list(KINDS)},
@@ -149,7 +149,7 @@ Seats are numbered 1-6. Split the speech into items; every part of the speech be
 - kind, seats (seat numbers it is about; "我/自己/me/myself" is the speaker's own seat), value, and quote (the exact words of the speech).
 
 Kinds at the table (the discussion before a quest team is picked):
-- claim: the speaker states their OWN role ("我是忠臣", "我是派西维尔", "I am Percival", "I'm a loyal servant"). value servant | percival | merlin. seats []. ("我是好人 / I'm good" names no role: other.)
+- claim: the speaker states their OWN role ("我是忠臣", "我是派西维尔", "我是梅林", "我跳梅林", "I am Percival", "I'm a loyal servant", "I'm Merlin"). value servant | percival | merlin. seats []. ("我是好人 / I'm good" names no role: other.)
 - judge: the speaker states that players ARE good or evil. value good | evil. Slang: 金水/保/可信/干净/clean/trust = good; \
 狼/铁狼/坏的/踩/有问题/不可信/spy/minion/sus(stated flatly) = evil. "我觉得/我认为/I think/I believe X是坏人" is a clear statement. \
 One item per group of players with the same value.
@@ -161,7 +161,10 @@ the team that player suggested ("同意6号", "6号的队我赞成", "6号说得
 If the speaker also repeats a judgment ("我同意1号，3号是坏人" -> judge evil [3] plus reply endorse [1]).
 - promise: a condition on THIS round's quest result: "如果任务失败，我就认定3号是坏人" -> value fail_evil; \
 "如果成功我就认3号是好人" -> value success_good. seats = the players it is about.
-- group: a statement about several players TOGETHER that does not say what EACH of them is: one of them / at least one / exactly one is evil or good ("2号和4号中有一张坏", "2和4里有一个坏人", "3、5一好一坏", "one of 2 and 4 is evil", "either 5 or 6 is the spy"), they are on the same side or linked ("1号和6号是一伙的", "2和4绑定"), or they must not go together ("2号和4号不能同时上"). The agents have no such statement, so it is NOT passed on: never turn it into judge, veto or require for the players named. seats = the players named, value null. (Only when the speaker says ALL of them are evil or good is it judge: "2号和4号都是坏人". A promise about several players, "任务要是失败，1号和3号里谁在队里，我就说谁是坏人", stays a promise.)
+- group: a statement about several players TOGETHER that does not say what EACH of them is. seats = the players named. Never turn it into judge, veto or require for the players named.
+  value one_evil: these players must not ALL go on the same team, or at least one of them is evil, without saying which ("2号和4号不能同时上车", "2、4不能一起上", "2号和4号中有一张坏", "2和4里有一个坏人", "2、4、5里至少一个坏人", "3、5一好一坏", "one of 2 and 4 is evil", "2 and 4 can't both go", "either 5 or 6 is the spy").
+  value null: any other statement about players together: they are on the same side or linked ("1号和6号是一伙的", "2和4绑定"), or one of them is good ("2和4里有一个好人"). The agents have no such statement, so it is not passed on.
+  (Only when the speaker says ALL of them are evil or good is it judge: "2号和4号都是坏人". "别带2号和4号" refuses each of them: veto [2, 4]. A promise about several players, "任务要是失败，1号和3号里谁在队里，我就说谁是坏人", stays a promise.)
 - soft: a hedged, uncertain or weak opinion about players (有点怪, 可能, 也许, 好像, 感觉, 不确定, 轻踩, 小踩, 先观察, maybe, might, \
 not sure, a bit, kind of, seems, probably). It is NOT passed on to the agents. Never turn a hedged opinion into judge, veto or require.
 - other: everything else: questions, reasons, descriptions of what happened, jokes, statements with no player or no stance.
@@ -199,7 +202,8 @@ def say_context(game, human: int) -> dict:
     evil_talk = game.phase == Phase.EVIL_DISCUSS
     open_ = talk.openings(game, human)
     return {"me": human + 1, "evil_talk": evil_talk, "quest": game.quest + 1, "team_size": None if evil_talk else game.team_size,
-            "leader": game.leader + 1, "earlier": open_["reply"], "reply_open": open_["reply_open"], "promise": open_["promise"]}
+            "leader": game.leader + 1, "earlier": open_["reply"], "reply_open": open_["reply_open"], "promise": open_["promise"],
+            "merlin_open": open_["merlin_open"], "group_open": open_["group_open"]}
 
 
 def understand(model: LanguageModel, text: str, ctx: dict, timeout: float | None = None) -> list[dict]:
@@ -229,8 +233,15 @@ def to_stance(items: list[dict], ctx: dict) -> dict:
         why = "unknown"
         if kind == "soft":
             why = "soft"
-        elif kind == "group":  # "one of 2 and 4 is evil": the protocol has no statement about players together
-            why = "group"
+        elif kind == "group":  # "2 and 4 cannot both go" (at least one is evil); other statements about players together are not heard
+            if evil_talk or value != "one_evil" or not ctx.get("group_open"):
+                why = "group"
+            elif len(others) < 2:
+                why = "group_one"
+            elif stance["group"] and stance["group"] != others:
+                why = "group_more"  # one group per speech
+            else:
+                stance["group"], why = others, None
         elif kind == "other" or kind not in KINDS:
             why = "other"
         elif evil_talk:
@@ -238,7 +249,7 @@ def to_stance(items: list[dict], ctx: dict) -> dict:
                 stance["judge"].update({str(s): value for s in others})
                 why = None
         elif kind == "claim":
-            if value == "merlin":
+            if value == "merlin" and not ctx.get("merlin_open"):
                 why = "merlin_claim"
             elif value in talk.CLAIM:
                 stance["claim"], why = value, None
@@ -288,7 +299,7 @@ _T = {
            "merlin": "梅林", "percival": "派西维尔", "servant": "忠臣", "morgana": "莫甘娜", "assassin": "刺客",
            "judge": "{n} 号是{j}", "basis": "（依据第 {q} 轮{k}记录）", "sight": "（依据身份信息）",
            "quest": "任务", "vote": "投票", "proposal": "组队", "team": "推荐 {team} 号", "veto": "有 {n} 号的队我不赞成",
-           "require": "没有 {n} 号的队我不赞成", "none": "（不发言）", "endorse": "同意 {n} 号，他推荐的队我赞成",
+           "require": "没有 {n} 号的队我不赞成", "group": "{n} 号不能同时上车", "none": "（不发言）", "endorse": "同意 {n} 号，他推荐的队我赞成",
            "dispute": "不同意 {n} 号{b}", "disputeTeam": "不同意 {n} 号{b}，他推荐的队我不赞成",
            "rb.defense": "（他指认了我）", "rb.judgment": "（我们对同一人判断相反）", "rb.team": "（他推荐的队里有我指认的人）",
            "fail_evil": "{n} 号若上本轮任务且失败，下轮我说他是坏人", "success_good": "{n} 号若上本轮任务且成功，下轮我说他是好人",
@@ -298,7 +309,7 @@ _T = {
            "merlin": "Merlin", "percival": "Percival", "servant": "Servant", "morgana": "Morgana", "assassin": "Assassin",
            "judge": "Seat {n} is {j}", "basis": " (from the {k} record of quest {q})", "sight": " (from my role)",
            "quest": "quest", "vote": "vote", "proposal": "proposal", "team": "I suggest {team}", "veto": "I reject any team with seat {n}",
-           "require": "I reject any team without seat {n}", "none": "(says nothing)", "endorse": "I agree with seat {n} and approve their team",
+           "require": "I reject any team without seat {n}", "group": "Seats {n} can't all go together", "none": "(says nothing)", "endorse": "I agree with seat {n} and approve their team",
            "dispute": "I disagree with seat {n}{b}", "disputeTeam": "I disagree with seat {n}{b} and reject their team",
            "rb.defense": " (they accused me)", "rb.judgment": " (we judge a player in opposite ways)", "rb.team": " (their team has a player I accuse)",
            "fail_evil": "If seat {n} goes on this quest and it fails, next round I call them evil",
@@ -323,6 +334,8 @@ def template(m: dict, lang: str, teams: dict | None = None) -> str:
         parts.append(t["team"].format(team=seats(m["team"])))
     parts += [t["veto"].format(n=n) for n in m.get("veto") or []]
     parts += [t["require"].format(n=n) for n in m.get("require") or []]
+    if m.get("group"):
+        parts.append(t["group"].format(n=seats(m["group"])))
     for r in m.get("reply") or []:
         b = t["rb." + r["basis"]] if r.get("basis") else ""
         key = "endorse" if r["reply"] == "endorse" else "disputeTeam" if teams.get(r["seat"]) else "dispute"
@@ -339,7 +352,7 @@ def message_stance(m: dict) -> dict:
     return {"claim": m.get("claim"), "judge": {str(j["seat"]): j["judgment"] for j in m.get("judge") or []},
             "team": sorted(m["team"]) if m.get("team") else None, "veto": sorted(m.get("veto") or []), "require": sorted(m.get("require") or []),
             "reply": {str(r["seat"]): r["reply"] for r in m.get("reply") or []},
-            "promise": {str(k["seat"]): k["promise"] for k in m.get("promise") or []}}
+            "promise": {str(k["seat"]): k["promise"] for k in m.get("promise") or []}, "group": sorted(m.get("group") or [])}
 
 
 MOUTH = """You say one Avalon player's table statement out loud in {language}, in the first person, the way a real \
@@ -356,7 +369,7 @@ with, and the reason if one is given.
 
 Keep the meaning exact: the role claimed; who is called good or evil (or which role) and the number of the quest \
 cited for it; every seat of a suggested team; the vote conditions (against teams with a player / without a player); \
-whom the speaker agrees or disagrees with; every conditional promise with its condition (this quest fails or \
+every seat of a group that cannot all go together (say it as not going together, never as each of them being evil); whom the speaker agrees or disagrees with; every conditional promise with its condition (this quest fails or \
 succeeds, the player being on it) and what the speaker will then say next round. Never add an opinion, a reason, a \
 player or a word of doubt (maybe, I think, 可能, 感觉, 好像, 应该), never weaken or strengthen a statement, never drop one. \
 Always name players by number as {seat_form}, not by "他/they" alone when it could be unclear. At most {limit}; shorter is better.
@@ -375,7 +388,9 @@ _EXAMPLES = {
 不同意 4 号（我们对同一人判断相反）；不同意 5 号（我们对同一人判断相反） -> 我不同意4号和5号，我们的判断相反。
 3 号若上本轮任务且失败，下轮我说他是坏人 -> 3号要是上了这轮任务还失败，下轮我说3号是坏人。
 本轮任务若成功，5、6 号谁在队里，下轮我说谁是好人 -> 这轮要是成功，5号、6号谁在队里，下轮我就说谁是好人。
-5 号是梅林 -> 5号是梅林。""",
+5 号是梅林 -> 5号是梅林。
+2、4 号不能同时上车 -> 2号、4号不能同时上车。
+我是梅林；3 号是坏人（依据身份信息）；1、3、5 号不能同时上车 -> 我是梅林，我看到3号是坏人。1号、3号、5号不能同时上车。""",
     "en": """I am a Servant; Seat 1 is good (from the quest record of quest 2) -> I'm a Servant. Quest 2 shows seat 1 is good.
 Seat 3 is evil (from my role) -> From my role, seat 3 is evil.
 Seat 1 is evil (from the quest record of quest 3); Seat 2 is evil (from the quest record of quest 3); I reject any team with seat 1; I reject any team with seat 2 -> Quest 3 shows seats 1 and 2 are evil. I reject any team with seat 1 or seat 2.
@@ -387,7 +402,9 @@ I disagree with seat 2 (they accused me) -> Seat 2 accused me. I disagree with s
 I disagree with seat 4 (we judge a player in opposite ways); I disagree with seat 5 (we judge a player in opposite ways) -> I disagree with seats 4 and 5: we judge the opposite way.
 If seat 3 goes on this quest and it fails, next round I call them evil -> If seat 3 goes on this quest and it fails, I'll call seat 3 evil next round.
 If this quest succeeds, next round I call good whoever of seats 5, 6 was on it -> If this quest succeeds, next round I'll call good whichever of seats 5 and 6 was on it.
-Seat 5 is Merlin -> Seat 5 is Merlin.""",
+Seat 5 is Merlin -> Seat 5 is Merlin.
+Seats 2, 4 can't all go together -> Seats 2 and 4 can't both go.
+I am Merlin; Seat 3 is evil (from my role); Seats 1, 3, 5 can't all go together -> I'm Merlin, and I see seat 3 is evil. Seats 1, 3 and 5 can't all go together.""",
 }
 
 
@@ -417,8 +434,8 @@ def polish(model: LanguageModel, m: dict, ctx: dict, lang: str, teams: dict | No
             if j.get("basis") in ("quest", "vote", "proposal") and j.get("quest") and not re.search(
                     f"{j['quest']}|{'一二三四五'[j['quest'] - 1]}|{('first', 'second', 'third', 'fourth', 'fifth')[j['quest'] - 1]}", text, re.I):
                 return None
-        back = to_stance(understand(model, text, {**ctx, "reply_open": True, "promise": list(talk.PROMISE)}, timeout=timeout),
-                         {**ctx, "reply_open": True, "promise": list(talk.PROMISE), "leader": 0})
+        heard_as = {**ctx, "reply_open": True, "promise": list(talk.PROMISE), "merlin_open": True, "group_open": True}
+        back = to_stance(understand(model, text, heard_as, timeout=timeout), {**heard_as, "leader": 0})
         hedged = any(x["why"] == "soft" for x in back["ignored"])  # a clause that states nothing (a reason given) is harmless
         return text if not hedged and _same(back["stance"], want, ctx) else None
     except Unavailable:
@@ -428,4 +445,4 @@ def polish(model: LanguageModel, m: dict, ctx: dict, lang: str, teams: dict | No
 def _same(got: dict, want: dict, ctx: dict) -> bool:
     if ctx["evil_talk"]:
         return got["judge"] == want["judge"]
-    return all(got[k] == want[k] for k in ("claim", "judge", "team", "veto", "require", "reply", "promise"))
+    return all(got[k] == want[k] for k in ("claim", "judge", "team", "veto", "require", "reply", "promise", "group"))

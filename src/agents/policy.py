@@ -23,6 +23,7 @@ from ..comm.protocol import (
     CLAIM_VALUES,
     COMM_GLOBAL_DIM,
     LEGACY,
+    LEGACY2,
     COND_DIM,
     H_CLAIM,
     H_JUDGE,
@@ -182,21 +183,28 @@ def load_silent_weights(net: ActorCritic, silent_state: dict[str, torch.Tensor])
     net.load_state_dict(state)
 
 
-def is_legacy_state(state: dict[str, torch.Tensor]) -> bool:
-    """Whether a communication network's weights predate the reply and promise slots."""
+def legacy_sizes(state: dict[str, torch.Tensor]) -> dict[str, int] | None:
+    """The sizes of an earlier generation of communication networks if `state` is one (before the reply and
+    promise slots, or before the group slot), else None."""
     w = state.get("actor_msg.weight")
-    return w is not None and w.shape[1] == LEGACY["msg_feat_dim"]
+    return next((g for g in (LEGACY, LEGACY2) if w is not None and w.shape[1] == g["msg_feat_dim"]), None)
+
+
+def is_legacy_state(state: dict[str, torch.Tensor]) -> bool:
+    """Whether a communication network's weights predate slots that today's networks have."""
+    return legacy_sizes(state) is not None
 
 
 def upgrade_legacy_state(net: ActorCritic, state: dict[str, torch.Tensor]) -> dict[str, torch.Tensor]:
-    """The weights of a communication network trained before the reply and promise slots, laid out for today's
+    """The weights of a communication network trained before slots that were added later (reply and promise; the
+    group slot and the Merlin claim), laid out for today's
     network so that it plays exactly as before: the new message features, global communication features (the
     new slot flags and audit columns) and message heads were appended to the old ones, so the old weights keep
     their places and every weight from or into something new is zero. Other states pass through unchanged."""
     if not net.comm or not is_legacy_state(state):
         return state
     out = dict(state)
-    obs, old_g = net.obs_dim, LEGACY["comm_global_dim"]
+    obs, old_g = net.obs_dim, legacy_sizes(state)["comm_global_dim"]
     last = f"actor.{len(net.actor) - 1}"
     for key, target in net.state_dict().items():
         if key not in state or state[key].shape == target.shape:

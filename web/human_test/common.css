@@ -42,6 +42,7 @@ button:disabled{cursor:default;opacity:.4}
 .btn.ghost{background:transparent}
 .btn.wide{flex:1}
 .chips{display:flex;flex-wrap:wrap;gap:6px}
+.chips-label{flex-basis:100%;font-size:13px;color:var(--muted)}
 .chip{min-height:36px;padding:0 14px;border-radius:999px;border:1px solid var(--line);background:var(--surface);font-size:14px}
 .chip[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:var(--bg)}
 .chip.good[aria-pressed=true]{background:var(--good);border-color:var(--good);color:#fff}

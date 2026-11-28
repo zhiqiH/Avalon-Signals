@@ -708,20 +708,21 @@ def test_promises_close_where_no_discussion_follows():
     assert ok[:, P.K_FAIL_EVIL].sum() == 0 and ok[:, P.K_SUCCESS_GOOD].all()
 
 
-def test_communication_networks_before_replies_and_promises_load_unchanged():
+@pytest.mark.parametrize("sizes", [P.LEGACY, P.LEGACY2], ids=["before replies and promises", "before groups"])
+def test_communication_networks_of_earlier_generations_load_unchanged(sizes):
     from src.agents.policy import is_legacy_state
 
     torch.manual_seed(0)
     net = ActorCritic(comm=True)
-    obs, g_old, g_new = net.obs_dim, P.LEGACY["comm_global_dim"], P.COMM_GLOBAL_DIM
-    n_old = A.N_ACTIONS + P.LEGACY["n_msg_logits"]
+    obs, g_old, g_new = net.obs_dim, sizes["comm_global_dim"], P.COMM_GLOBAL_DIM
+    n_old = A.N_ACTIONS + sizes["n_msg_logits"]
     with torch.no_grad():  # what an old network looks like in today's layout: nothing reads or writes the new parts
         for layer in (net.actor[0], net.critic[0]):
             layer.weight[:, obs + g_old:obs + g_new] = 0
         net.actor[-1].weight[n_old:] = 0
         net.actor[-1].bias[n_old:] = 0
         for enc in (net.actor_msg, net.critic_msg):
-            enc.weight[:, P.LEGACY["msg_feat_dim"]:] = 0
+            enc.weight[:, sizes["msg_feat_dim"]:] = 0
     legacy = {}
     for key, value in net.state_dict().items():
         if key in ("actor.0.weight", "critic.0.weight"):
@@ -729,7 +730,7 @@ def test_communication_networks_before_replies_and_promises_load_unchanged():
         elif key in ("actor.4.weight", "actor.4.bias"):
             value = value[:n_old]
         elif key in ("actor_msg.weight", "critic_msg.weight"):
-            value = value[:, :P.LEGACY["msg_feat_dim"]]
+            value = value[:, :sizes["msg_feat_dim"]]
         legacy[key] = value
     assert is_legacy_state(legacy) and not is_legacy_state(net.state_dict())
     upgraded = ActorCritic(comm=True)
@@ -747,3 +748,143 @@ def test_a_team_suggestion_is_a_choice_only_where_the_configuration_says_so():
     discuss(free)
     propose(free, [0, 1])
     assert bound_vote(free, 1) == "free"  # and nothing binds its vote
+
+
+
+# ---------------------------------------------------------------------- the Merlin claim and the group slot
+EIGHT = P.CommConfig(enabled=True, reply=True, promise=True, team_optional=True, merlin_may_accuse_good=True,
+                     group=True, merlin_claim=True)  # configs/comm.yaml
+
+
+def test_a_merlin_claim_is_open_only_where_the_configuration_says_so_and_may_replace_an_earlier_claim():
+    closed, game = make_game(leader=0, comm=OPT, binding=False), make_game(leader=0, comm=EIGHT, binding=False)
+    assert not mask_of(closed, P.H_CLAIM)[P.C_MERLIN] and mask_of(game, P.H_CLAIM)[P.C_MERLIN]
+    say(game, claim=P.C_SERVANT)  # seat 1 claims Servant
+    play_quest(game, [0, 1])
+    for _ in range(5):  # round 2: leader 1 speaks last
+        say(game)
+    assert mask_of(game, P.H_CLAIM).tolist() == [True, True, False, True]  # its claim stands, or it jumps
+    say(game, claim=P.C_MERLIN)
+    play_quest(game, [1, 2, 3])
+    while game.acting_players()[0] != 1:
+        say(game)
+    assert mask_of(game, P.H_CLAIM).tolist() == [True, False, False, True]  # a Merlin claim stands
+
+
+def test_a_jump_turns_an_earlier_judgment_by_the_claimed_sight():
+    game = make_game(leader=0, comm=EIGHT, binding=False)
+    play_quest(game, [0, 4], failers=[4])
+    say(game, judge4=P.J_EVIL)  # seat 2 calls seat 0 evil: it was on the failed quest
+    play_quest(game, [1, 2, 3], approvers=[1, 2, 3, 4, 5])  # seat 0 rejects a team that succeeds: nothing in its favor
+    while game.acting_players()[0] != 2:
+        say(game)
+    judge = head_index("judge4")
+    assert not mask_of(game, judge, claim=P.C_SERVANT)[P.J_GOOD]  # no new record points the other way
+    assert mask_of(game, judge, claim=P.C_MERLIN)[P.J_GOOD]
+    msg = build(game, claim=P.C_MERLIN, judge4=P.J_GOOD)
+    assert msg[P.H_RTYPE + 3] == P.R_ROLE and msg[P.H_RROUND + 3] == -1
+    P.check_message(game, 2, msg)
+    say(game, claim=P.C_MERLIN, judge4=P.J_GOOD)
+    play_quest(game, [0, 1, 2, 3])
+    while game.acting_players()[0] != 2:
+        say(game)
+    assert not mask_of(game, judge, claim=P.C_MERLIN)[P.J_EVIL]  # after the jump a turn needs a record again
+
+
+def test_a_group_is_the_team_of_a_failed_quest_without_the_speaker():
+    game = make_game(leader=0, comm=EIGHT, binding=False)
+    assert not mask_of(game, P.H_GROUP)[P.G_IN]  # nothing has failed
+    play_quest(game, [0, 4], failers=[4])
+    # Seat 2 speaks first: seats 0 and 4 are its relative seats 4 and 2.
+    assert mask_of(game, P.H_GROUP + 1)[P.G_IN] and not mask_of(game, P.H_GROUP)[P.G_IN]
+    assert mask_of(game, P.H_GROUP + 3, group2=P.G_IN).tolist() == [False, True]  # a group is named whole
+    msg = build(game, group2=P.G_IN, group4=P.G_IN)
+    P.check_message(game, 2, msg)
+    assert P.decode_message(msg, 2, game.team_size)["group"] == [4, 0]
+    with pytest.raises(ValueError):
+        P.check_message(game, 2, build(game, group1=P.G_IN, group2=P.G_IN))  # not a failed quest's team
+    say(game, group2=P.G_IN, group4=P.G_IN)
+    assert P.group_of(game, 2).tolist() == [True, False, False, False, True, False]
+    for _ in range(3):  # seats 3, 4 and 5
+        say(game)
+    assert game.acting_players() == [0] and not mask_of(game, P.H_GROUP + 3)[P.G_IN]  # alone on it: a judgment, no group
+
+
+def test_a_group_binds_the_vote_and_the_proposal():
+    game = make_game(leader=0, comm=EIGHT, binding=False)
+    play_quest(game, [0, 4], failers=[4])
+    say(game, group2=P.G_IN, group4=P.G_IN)  # seat 2: seats 4 and 0 cannot both go
+    discuss(game)
+    game.word_binding = True
+    teams = A.TEAMS_BY_SIZE[game.team_size]
+    frame = (2 + np.arange(6)) % 6
+    with_both = np.array([{0, 4} <= {int(frame[r]) for r in team} for team in teams])
+    game.leader = 2
+    assert with_both.any() and not (P.word_teams(game, 2) & with_both).any() and P.word_teams(game, 2).any()
+    game.leader, game.word_binding = 1, False
+    propose(game, [0, 1, 4])
+    assert P.word_vote(game, 2) is False
+    vote(game, range(6))  # seat 2 approves a team with both: counted with the intents
+    assert game.audit[2, P.A_INTENT] == 1 and game.audit[:, P.A_INTENT].sum() == 1
+
+
+def test_a_free_seat_names_any_group_of_two_or_more():
+    game = make_game(leader=0, comm=EIGHT, binding=False)
+    game.free_seats = frozenset({1})
+    msg = P.free_message(game, 1, group=[1, 0, 1])  # seats 2 and 4, with no failed quest behind it
+    P.check_message(game, 1, msg, free=True)
+    assert P.decode_message(msg, 1, game.team_size)["group"] == [2, 4]
+    with pytest.raises(ValueError):
+        P.free_message(game, 1, group=[1])
+    with pytest.raises(ValueError):
+        P.free_message(make_game(leader=0, comm=OPT), 1, group=[1, 1])  # the slot is closed there
+    f = P.message_features(1, msg, game.team_size)[P.MSG_LAYOUT["group"]]
+    assert f.tolist() == [0, 0, 1, 0, 1, 0]
+
+
+def test_networks_without_the_group_slot_send_the_messages_they_did():
+    game = make_game(leader=0, comm=OPT, binding=False)
+    play_quest(game, [0, 4], failers=[4])
+    msg = build(game)
+    assert (msg[P.H_GROUP:] == -1).all()
+    out = P.encode_comm(game, 2)
+    assert not out[P.COMM_LAYOUT["slot_open_y"]].any() and not out[P.COMM_LAYOUT["merlin_claim"]].any()
+    assert P.encode_comm(make_game(leader=0, comm=EIGHT), 2)[P.COMM_LAYOUT["merlin_claim"]].all()
+
+
+# ---------------------------------------------------------------------- teams without the speaker, a wider margin
+def test_a_named_team_may_leave_the_speaker_out_only_where_the_configuration_says_so():
+    free = P.CommConfig(enabled=True, reply=True, promise=True, team_optional=True, team_without_self=True)
+    with_self = P.TEAM_MEMBERS[2][:, 0]
+    held, open_ = make_game(leader=0, comm=OPT), make_game(leader=0, comm=free)
+    assert not (mask_of(held, P.H_TEAM)[1:] & ~with_self[1:]).any()  # seat 1 names only teams with itself
+    assert (mask_of(open_, P.H_TEAM)[1:] & ~with_self[1:]).any()
+    for game in (held, open_):  # the same for the team a leader proposes
+        discuss(game)
+        teams = game.legal_mask(0)[A.TEAM_OFFSET:A.TEAM_OFFSET + len(A.TEAMS_BY_SIZE[2])]
+        without = np.array([0 not in team for team in A.TEAMS_BY_SIZE[2]])
+        assert teams.any() and (teams & without).any() == (game is open_)
+
+
+def test_a_leader_may_adopt_a_team_without_itself_where_teams_may_leave_the_speaker_out():
+    free = P.CommConfig(enabled=True, reply=True, promise=True, team_optional=True, team_without_self=True)
+    for comm, adopts in ((OPT, False), (free, True)):
+        game = make_game(leader=0, comm=comm)
+        game.free_seats = frozenset({1})  # seat 1 names seats 1 and 2, whatever the rules on suggestions say
+        game.step({1: P.free_message(game, 1, team=1 + A.TEAM_INDEX[2][(0, 1)])})
+        while game.acting_players()[0] != 0:
+            say(game)
+        assert mask_of(game, P.H_REPLY)[P.Y_ENDORSE] == adopts  # the leader's reply to seat 1 (its relative seat 1)
+        if adopts:
+            say(game, reply1=P.Y_ENDORSE)
+            teams = game.legal_mask(0)[A.TEAM_OFFSET:A.TEAM_OFFSET + len(A.TEAMS_BY_SIZE[2])]
+            assert [A.TEAMS_BY_SIZE[2][i] for i in np.flatnonzero(teams)] == [(1, 2)]  # it proposes that team
+
+
+def test_a_wider_margin_opens_more_teams_to_a_speaker():
+    wide = P.CommConfig(enabled=True, reply=True, promise=True, team_optional=True, team_margin=1.5)
+    narrow, game = make_game(leader=0, comm=OPT, binding=False), make_game(leader=0, comm=wide, binding=False)
+    for g in (narrow, game):
+        play_quest(g, [0, 4], failers=[4])  # seats 0 and 4 now score 1.0 each
+    few, many = mask_of(narrow, P.H_TEAM)[1:], mask_of(game, P.H_TEAM)[1:]
+    assert many.sum() > few.sum() and not (few & ~many).any()

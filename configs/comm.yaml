@@ -1,6 +1,14 @@
 # Communication (Comm): the silent game plus a structured discussion before every proposal (comm/protocol.py).
-# A message has seven slots: role claim, judgments, their rationale (derived), team suggestion, action intent,
-# replies and conditional promises. What a player says binds what it does.
+# A message has eight slots: role claim, judgments, their rationale (derived), team suggestion, action intent,
+# replies, conditional promises and groups. What a player says binds what it does.
+#   group    "these players cannot all go together": the team of a failed quest, of which at least one is evil; the
+#            speaker neither proposes nor approves a team with all of them;
+# A player may claim Merlin, also later in place of its first claim (merlin_claim); a Merlin claim lets its
+# judgments rest on the claimed sight instead of a public record.
+# A named or proposed team need not hold the speaker (team_without_self) and may be up to 1.5 more suspicious by
+# the public record than the cleanest one (team_margin; 0.5 before), which leaves room to follow what was said.
+# The teacher speaks for players who claimed their special role from what that role knows
+# (claimants_speak_from_role), so that listening to a claimant pays; nothing in the rules makes anyone listen.
 #   reply    later speakers of a round endorse or dispute earlier ones (a dispute's basis is derived); the
 #            reply binds the vote on the answered player's team, and a leader's endorsement adopts that team;
 #   promise  "if r goes on this round's quest and it fails / succeeds, I will call r evil / good" next round.
@@ -34,6 +42,11 @@ comm:
   intent: true
   reply: true
   promise: true
+  group: true
+  merlin_claim: true
+  team_without_self: true
+  team_margin: 1.5
+  claimants_speak_from_role: true
   team_optional: true
   merlin_may_accuse_good: true
   teacher_hides_roles: true

@@ -149,7 +149,7 @@ def train(cfg: TrainConfig) -> Path:
             else:
                 nets[t].load_state_dict(ckpt["nets"][t])
         print(f"initialised network weights from {init_from}" + (" (silent branch point)" if branch else "")
-              + (" (before the reply and promise slots: new parts start at zero)" if legacy else ""))
+              + (" (from before slots added later: new parts start at zero)" if legacy else ""))
     if cfg.adapt.lora_rank > 0:
         for t in TEAMS:
             apply_lora(nets[t], cfg.adapt.lora_rank, cfg.adapt.lora_scale).to(device)

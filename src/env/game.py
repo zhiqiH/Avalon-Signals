@@ -140,7 +140,8 @@ class AvalonGame:
             mask[teams] = True
             if bound:
                 # Its words leave at least one team (the message masks see to that). Where teams are talked about,
-                # it proposes one of the cleanest of those by the record, with itself (the rule on suggestions);
+                # it proposes one of the cleanest of those by the record (the rule on suggestions: with itself,
+                # unless the configuration lets a team leave the speaker out);
                 # in any case not one the vote guard would make it reject, if it has a choice.
                 words = P.word_teams(self, player)
                 clean = P.clean_teams(self, player) if self.comm.is_open("team") else words

@@ -189,6 +189,9 @@ def says(m: dict, roles: list[str], evil: list[bool]) -> str:
     for seat, kind in m.get("promises", {}).items():
         outcome, call = ("失败", "坏人") if kind == "fail_evil" else ("成功", "好人")
         parts.append(f"“{name(int(seat))}若上这轮任务且任务{outcome}，下一轮我说他是{call}”")
+    if "group" in m:
+        right = "说对了" if any(evil[s] for s in m["group"]) else "说错了"
+        parts.append(f"“{names(m['group'])}不能同时上车”（至少一个坏人，{right}）")
     return "；".join(parts) if parts else "不发言"
 
 
