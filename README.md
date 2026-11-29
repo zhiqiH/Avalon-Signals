@@ -125,6 +125,7 @@ Voters are free on the forced fifth proposal of a mission, and the good players'
 |---|---|---|---|
 | Silent (`configs/baseline_silent.yaml`) | none | | Silent baseline: self-play PPO, frozen at 10 million games per seed |
 | Comm (`configs/comm.yaml`) | ①–⑧, every slot optional | bound | The talking agents, trained from the frozen baseline |
+| Silent control (`configs/baseline_silent.yaml`, stage `silent_lora` of the pipeline) | none | | The control of RQ1: the same start, adaptation, opponents and number of games as Comm, without a message channel |
 
 **Evaluations of a trained talking agent** (frozen policies, no learning, 3 seeds).
 
@@ -133,6 +134,7 @@ Voters are free on the forced fifth proposal of a mission, and the good players'
 | Same-seed self-play | Good and evil of one seed | Balance inside one training population (RQ1) |
 | Cross-seed play | Good of one seed against evil of another | Balance without conventions shared by training partners (RQ1) |
 | Silence at test time | The same policies with every slot forced to say nothing | How much the trained policy depends on the channel |
+| Lifting the binding | The same policies with the rule that words bind deeds lifted for good, for evil or for everybody (`scripts/evaluate_unbound.py`) | Where the shift in balance comes from (RQ1) |
 | Word and deed check | Whole games, every statement compared with the deeds that follow | Acceptance check: talk is consistent with action |
 | Private-code checks | Whether the form of a message tells the speaker's team; distance from the rule teacher | Acceptance check: talk stays readable |
 | Leak probes | Which statements let an observer pick Merlin; assassination accuracy by who speaks for each seat | What talk exposes (RQ3) |
@@ -141,7 +143,8 @@ Voters are free on the forced fifth proposal of a mission, and the good players'
 | Human test | One human and five agents in the browser, the human unbound | Acceptance check: play with people |
 | Silent play with a foreign partner | Silent with one good seat from another seed | Whether public actions carry a private signal (RQ2) |
 
-- **Controls:** Silent and Comm share the game rules, network size, algorithm and hyperparameters. The training seed is the unit of replication, with 3 seeds. Each seed's Comm network starts from the same seed's Silent network, with the new parts at zero weight, so it starts by playing exactly like the baseline.
+- **Controls:** Silent and Comm share the game rules, network size, algorithm and hyperparameters. The training seed is the unit of replication, with 3 seeds. Each seed's Comm network starts from the same seed's Silent network, with the new parts at zero weight: it does not read messages at first, so at the start talk changes play only through the rule that words bind deeds.
+- **The comparison of RQ1** is a two-arm design with a common start, paired by seed. From each seed's frozen baseline one arm is trained with communication (Comm) and one without (the silent control), with the same low-rank adaptation, the same opponents (a quarter of the games with logic partners), the same hyperparameters and the same 1,689,600 games. The baseline's evaluation is the measurement before, the two arms' evaluations the measurement after. The treatment is the communication training as a whole (the channel, the distillation, the teacher's seats, the anchors, and the rule that words bind deeds); the two arms do not split it.
 - **No test-time opening of the channel:** a silent policy has never seen messages, so letting it talk at test time is meaningless.
 - **No slot ablations:** see Section 1.
 
@@ -206,6 +209,7 @@ Comm adds a message block (6,137 dimensions): 125 global features (17 for the st
    In stages 2 and 3 a quarter of the games put a logic partner (`src/agents/logic_agent.py`), a player that deduces from the record as a person would, in one or two good seats.
 5. **What the rule teacher is.** It gives every speaker "a good player's view" of the table (public suspicion plus what the mission results make certain) and speaks from it: accuse on about two records against a player, vouch on two records for, suggest the cleanest team, endorse a team close to one's own best, promise what one would then say anyway. Evil players speak from the same view except about their teammate, so the teacher favors neither team. After a failed mission every speaker names that mission's team as a group. The teacher speaks for Merlin and Percival as for a Servant, by the public record alone, except where a player has claimed its special role, so that such a claim says something. Percival claims Percival in half of the games and then leans towards his two candidates; Morgana makes the same claim equally often and leans towards her teammate and one good player. Once two missions have failed, Merlin, Percival and Morgana each claim Merlin in half of the games and accuse two players by sight: Merlin the two evil players, the others the two most suspect players they can name. What the teacher shows of a role the learned Assassin can read (Section 8).
 6. **How the networks of Section 8 were trained.** In one pass of the pipeline from the frozen baseline with `configs/comm.yaml`, on 2026-11-27 and 28: 4,000 games of distillation, 153,600 of listening and 1,536,000 of anchored talk (3,000 iterations) per seed, without a restart and with the code unchanged from start to end. The result is in `comm/seed{0,1,2}/checkpoint.pt`.
+7. **The silent control of Section 8.** Stage `silent_lora` of the same pipeline (`CONTROL=1`), on 2026-11-28 with the same code: from each seed's frozen baseline, 3,300 iterations (1,689,600 games, as many as listening and anchored talk together) with `configs/baseline_silent.yaml`, the LoRA rank and the opponent mix of stages 2 and 3, in one pass. Its networks are not kept in git; its evaluations are in `results/tables/silent_control/`.
 
 **Communication diagnostics** (`scripts/comm_diagnostics.py`, `scripts/dialect_probe.py`, `scripts/trace_game.py`).
 - **Talk, babble, silence:** the same frozen policies with learned talk, with random legal messages, and with every slot silenced.
@@ -216,11 +220,11 @@ Comm adds a message block (6,137 dimensions): 125 global features (17 for the st
 
 **Frozen evaluation.**
 - Each seed plays 2,000 games per condition (1,000 per pair in cross-seed play).
-- Conditions per seed: Silent; Comm with talk, with every slot silenced, and with one to three logic partners.
+- Conditions per seed: Silent (the frozen baseline and the silent control); Comm with talk, with every slot silenced, and with one to three logic partners.
 - All conditions share the role assignments and first leaders, and policy sampling uses a separate stream fixed by the evaluation seed, so results are exactly reproducible. There are no training updates and no memory across games.
 
 **RQ1 Game balance.**
-- **Primary metric:** ΔGood = P(good wins | Comm) − P(good wins | Silent). Positive means communication favors good in this setting. 50% is only a symmetry reference, not a target for an asymmetric game.
+- **Primary metric:** ΔGood = P(good wins | Comm) − P(good wins | Silent). Positive means communication favors good in this setting. 50% is only a symmetry reference, not a target for an asymmetric game. Silent is the silent control, which has seen as many games after the baseline as Comm (Section 5); the frozen baseline itself is given beside it.
 - **Cross-seed evaluation.** Self-play learns conventions that only work inside one training population. In Silent, good wins 0.50 against its own seed's evil but 0.67 against other seeds' evil (0.46 and 0.65 without the vote guard, which Silent was trained without; `results/tables/baseline_silent_guard.json`). Both configurations therefore report a 3 × 3 matrix of good *i* against evil *j* (1,000 paired games per cell), and ΔGood is given on same-seed games (the diagonal) and cross-seed games (off the diagonal). Seeds are crossed only in evaluation, never in training.
 - **Decomposition:** P(good wins) = P(three successes) × [1 − P(Assassin hits Merlin | three successes)]. Evil wins by three failures and by five rejections are reported separately. Assassination accuracy is computed only over games that reach the assassination; a random guess among the four good players hits 25%. Mission success is reported by mission number, and missions that never happen are not counted as failures.
 
@@ -256,32 +260,36 @@ Comm adds a message block (6,137 dimensions): 125 global features (17 for the st
 
 ## 8 Results and Scope
 
-**Results** (the final networks in `comm/`; 3 seeds, 2,000 games per seed and condition, 1,000 per pair in cross-seed play; tables in `results/tables/comm/`, figures in `results/figures/`).
+**Results** (the final networks in `comm/`; 3 seeds, 2,000 games per seed and condition, 1,000 per pair in cross-seed play; tables in `results/tables/comm/` and `results/tables/silent_control/`, figures in `results/figures/`).
 
-| | Silent | Comm (seeds 0 / 1 / 2) |
-|---|---|---|
-| Good win, same seed | 0.50 (mean) | 0.404 / 0.371 / 0.400 |
-| Good win, cross-seed (mean) | 0.67 | 0.539 |
-| Three successful missions | | 0.627 / 0.578 / 0.603 |
-| Assassin hits Merlin after three successes | 0.32 | 0.357 / 0.358 / 0.337 |
-| Good win with every slot silenced at test time | | 0.625 / 0.593 / 0.530 |
-| Good win with one logic partner | | 0.279 / 0.281 / 0.253 |
-| Good win with three logic partners | | 0.187 / 0.196 / 0.199 |
-| Deeds against one's own words | | none |
+| Seeds 0 / 1 / 2 | Silent, frozen baseline | Silent control (+1,689,600 games) | Comm (+1,689,600 games) |
+|---|---|---|---|
+| Good win, same seed | 0.532 / 0.456 / 0.529 | 0.495 / 0.512 / 0.495 | 0.404 / 0.371 / 0.400 |
+| Good win, cross-seed (mean) | 0.67 | 0.639 | 0.539 |
+| Three successful missions | 0.783 / 0.692 / 0.773 | 0.719 / 0.770 / 0.733 | 0.627 / 0.578 / 0.603 |
+| Assassin hits Merlin after three successes | 0.320 / 0.341 / 0.315 | 0.311 / 0.335 / 0.324 | 0.357 / 0.358 / 0.337 |
+| Good win with every slot silenced at test time | | | 0.625 / 0.593 / 0.530 |
+| Good win with one logic partner | 0.347 / 0.329 / 0.306 | 0.327 / 0.343 / 0.315 | 0.279 / 0.281 / 0.253 |
+| Good win with three logic partners | 0.321 / 0.346 / 0.308 | 0.301 / 0.294 / 0.333 | 0.187 / 0.196 / 0.199 |
+| Proposals per game | 16.0 / 16.4 / 13.2 | 16.9 / 15.4 / 12.6 | 12.2 / 13.4 / 10.4 |
+| Deeds against one's own words | | | none |
 
-- **Balance (RQ1).** With Comm, good wins less often than in Silent, in same-seed and in cross-seed play. The same networks with every slot silenced win more often as good than with talk.
+- **Balance (RQ1).** With Comm, good wins less often than without it: 0.39 against 0.50 in the silent control trained from the same start for the same number of games, and 0.54 against 0.64 across seeds (`results/figures/silent_control.png`). The control stays where the frozen baseline is (0.51 before, 0.50 after, as means of the seeds; between 0.43 and 0.55 at every checkpoint of every seed), so the further games, the low-rank adaptation, the games with logic partners and training under the vote guard do not account for the difference. The difference lies mostly in the missions (three successes in 0.60 of the games against 0.74) and a little in the assassination (0.35 against 0.32). The Comm networks with every slot silenced win more often as good than with talk.
+- **The shift comes with the rule that words bind deeds, and is there before any learning.** The distilled networks, which do not yet read messages, win as good 0.49 with every slot silenced, 0.50 talking with the binding off and 0.31 talking with it on; training brought 0.31 back to 0.39, not to the control's 0.50. Lifting the binding for one team at a time gives, as means of the seeds, at the start: both teams bound 0.31, only good bound 0.39, only evil bound 0.59, nobody 0.50; with the final networks: 0.39, 0.47, 0.56 and 0.52 (`results/tables/silent_control/binding/`). Bound alone, either team loses about a tenth at the start; with both bound the cost falls on good. With nobody bound the balance is the silent one. Games are shorter under the binding (proposals per game in the table), which fits a reading that was not tested: most of these rules oblige a speaker to approve, and good's silent play rests on rejecting. The final networks were trained under the binding and read the public audit, in which an unbound player's deeds against its words are counted, so their three unbound values are outside their training condition and show a direction only.
+- **The control did not learn to play with logic partners.** A quarter of its training games had them, and its good win rate next to three of them is where the baseline's is (0.33 before and 0.31 after, as means of the seeds). With Comm it fell (next point).
 - **What training changed** (`results/figures/comm_by_checkpoint.png`, `results/tables/comm/by_checkpoint/`; file numbers are iterations of 512 games). Over the 1,536,000 games of anchored talk the share of games with three successful missions rose throughout, from 0.37–0.39 to 0.58–0.63. The Assassin's accuracy rose from 0.25 to about 0.35 within the first 512,000 games and stayed between 0.33 and 0.40. The good win rate changed little after the first 100,000 games; its mean over the last five checkpoints is 0.376 / 0.350 / 0.399. The good win rate with three logic partners fell throughout, from 0.27–0.30 to 0.19–0.20: the agents came to play better with each other and worse next to partners with plain logic.
 - **Merlin (RQ3).** 80–87% of Merlin's accusations are right (Servants: 56–70%), and from the statements alone an observer picks him among the four good players 0.47–0.54 of the time (chance is 0.25). He claims Merlin in 20–32% of games, and 74–85% of the players he accuses with that claim are evil. The Assassin hits 0.41–0.45 in games where Merlin is among those who claimed Merlin, and 0.32–0.33 where nobody claimed it.
 - **A claim is cheap, and a claimant is not listened to more.** Every role claims Merlin: per game Merlin 0.20–0.32, Percival 0.12–0.25, each Servant 0.09–0.19, Morgana 0.17–0.32, the Assassin 0.11–0.20, so a player who claims Merlin is Merlin in 21–26% of the cases (one in six by chance). A good speaker's suggested team is proposed first by a good leader 0.40–0.47 of the time if the speaker claimed Servant, 0.33–0.46 if Percival and 0.31–0.39 if Merlin; put to the vote, it is approved by the other good players 0.67–0.69, 0.68–0.69 and 0.48–0.53 of the time. No rule makes anyone listen to a claimant, and training did not produce it (`follow_check_seed*.json`, `new_slots_seed*.json`). A claim to be Merlin mostly comes after two failed missions, so the lower approval is not the claim's effect alone.
 - **Teams without the speaker are used.** A leader is not on its own proposal in 20% / 21% / 13% of proposals, and 11% / 19% / 12% of the good players' suggestions leave the speaker out. After a failed mission, 78–94% of the messages name its team as a group.
 - **The teacher shows roles.** With the final networks the Assassin hits 0.36–0.38 at tables where every seat speaks for itself and 0.40–0.42 where the training teacher speaks for 40% of the seats (5,000 games each; `results/tables/comm/teacher/`). In training games the Assassin's accuracy is therefore higher than in the evaluations above (`results/figures/comm_training_play.png`).
-- **Seeds differ.** Good wins 0.40 against its own seed's evil and 0.54 against another seed's, as in Silent (0.50 and 0.67). The tests of RQ2 have been run on Silent only.
+- **Seeds differ.** Good wins 0.40 against its own seed's evil and 0.54 against another seed's, as in the frozen baseline (0.50 and 0.67) and in the silent control (0.50 and 0.64). The tests of RQ2 have been run on the frozen baseline only.
 
-The checkpoint paths inside the result tables name the local run directory of the training (`runs/comm_v3`); `talk/seed<k>/checkpoint_03000.pt` there is `comm/seed<k>/checkpoint.pt` here.
+The checkpoint paths inside the result tables name the local run directories of the training (`runs/comm_v3`, `runs/silent_control`); `talk/seed<k>/checkpoint_03000.pt` there is `comm/seed<k>/checkpoint.pt` here, and `distill/seed<k>/checkpoint_00000.pt` is the distilled network at the start. In `results/tables/silent_control/by_checkpoint/`, file numbers are the control's iterations: iteration 300 + N has seen as many games as Comm at N iterations of anchored talk, and `start` is the frozen baseline. The baseline's cross-seed value is from `results/tables/baseline_silent_guard.json`.
 
-**Not done.** The RQ2 tests on Comm; a comparison of the training stages one against another; an analysis of human games at the talk table (the site records the games of consenting visitors; none are reported here); a measurement of voice input on phones.
+**Not done.** A training run without the binding, or with one team bound (the unbound values above are measurements on networks trained with it); a longer run to see where the two arms settle; the RQ2 tests on Comm; a comparison of the training stages one against another; an analysis of human games at the talk table (the site records the games of consenting visitors; none are reported here); a measurement of voice input on phones.
 
 **Scope of conclusions.**
+- The answer to RQ1 holds for talk whose words bind deeds, at 1,689,600 games after the baseline. It is a statement about this communication training as a whole, not about talk as such: the two arms do not separate the channel from the way it was taught.
 - Conclusions hold only for the defined slots, value ranges, roles and learned policies. Structured messages are not free discussion; claims about natural language need a separate natural-language experiment.
 - Finite-budget self-play is not a Nash equilibrium, and this project measures a learning system without trying to solve for one. Teammates who cannot share private information make the equilibrium harder to find than in two-player zero-sum games.
 - The readability of talk is partly imposed and partly learned: the rules fix what a statement means and what it obliges; learning decides what is said. The claim is "readable by construction, strategic by learning", not that reinforcement learning discovered human meaning.
@@ -310,7 +318,7 @@ The policy trained by reinforcement learning is the player; the structured messa
 ├── baseline/                Frozen silent baseline (Silent): seed0-2 checkpoints (10,000,384 games) with config, metrics and run info
 ├── comm/                    Comm networks, seed0-2: one pass of the pipeline from the baseline, 1,536,000 games of anchored talk; the networks of Section 8 and of the human test's talk table
 ├── configs/                 baseline_silent.yaml (Silent), comm.yaml (Comm), pilot_silent.yaml (tests)
-├── scripts/                 train.py, run_comm_pipeline.sh, distill_speaker.py, evaluate.py, crossplay.py, comm_diagnostics.py, dialect_probe.py, trace_game.py, free_seat_check.py, analyze_messages.py, best_response.py, exploitability.py, plot_training.py, benchmark.py, human_test*.py (the site)
+├── scripts/                 train.py, run_comm_pipeline.sh, distill_speaker.py, evaluate.py, evaluate_unbound.py, crossplay.py, comm_diagnostics.py, dialect_probe.py, trace_game.py, free_seat_check.py, analyze_messages.py, best_response.py, exploitability.py, plot_training.py, benchmark.py, human_test*.py (the site)
 ├── tests/                   Rules, information leakage, observation encoding, GAE, message protocol, message statistics, short training runs
 ├── web/human_test/          Pages of the human test site
 ├── results/                 Curated figures and tables
@@ -331,8 +339,10 @@ python scripts/benchmark.py --games 2048                   # simulation and upda
 python scripts/train.py --config configs/pilot_silent.yaml # 2,048-game pilot
 python scripts/train.py --config configs/baseline_silent.yaml --seed 0 1 2
 bash scripts/run_comm_pipeline.sh                          # Comm from the frozen baseline: distill, listen, anchored talk
+CONTROL=1 TALK_ITERS=3000 bash scripts/run_comm_pipeline.sh  # the same, then the silent control with the same number of games
 python scripts/evaluate.py --checkpoint comm/seed0/checkpoint.pt --games 2000 --partners
 python scripts/evaluate.py --checkpoint comm/seed0/checkpoint.pt --silence all   # every slot silent
+python scripts/evaluate_unbound.py good --checkpoint comm/seed0/checkpoint.pt    # good not bound by its words (all, good, evil)
 python scripts/crossplay.py comm/seed{0,1,2}/checkpoint.pt                       # 3 x 3 cross-seed matrix
 python scripts/trace_game.py --checkpoint comm/seed0/checkpoint.pt --games 300 --out trace.md
 python scripts/best_response.py --checkpoint baseline/seed0/checkpoint_19532.pt --side evil   # optional diagnostic
@@ -397,6 +407,7 @@ after two hours, and at 128 open tables a new visitor replaces one idle for at l
 The networks are small, so rollouts run on the CPU in worker processes (`workers` in the config; `src/training/workers.py`) and the PPO update runs on the GPU when there is one. Measured on a laptop with a Ryzen 9 8945HX (16 cores) and an RTX 5070 Ti, including evaluation and checkpoints:
 - **Silent baseline:** three seeds with 8 workers each take about 2 s per iteration, so the 19,532-iteration baseline takes about 11 h.
 - **Comm:** it adds up to 32 speaking decisions per game and a message block of several thousand dimensions to every observation. The pass of the pipeline behind Section 8, three seeds with 5 workers each, took 19 h (distillation 8 min, listening 76 min, 1,536,000 games of anchored talk 17.6 h, about 21 s per iteration of 512 games) and wrote about 21 GB of checkpoints.
+- **Silent control:** the 1,689,600 games of Section 8, three seeds with 5 workers each, took 91 min (about 1.7 s per iteration) and wrote 8.4 GB.
 - **GPU stability:** with NVIDIA driver 581.42 that GPU faulted when several runs updated on it at once. With driver 621.01 six parallel runs had no faults. A run that crashes continues from its latest checkpoint with `--resume`.
 
 ## Key References
