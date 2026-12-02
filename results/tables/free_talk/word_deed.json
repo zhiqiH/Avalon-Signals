@@ -1,0 +1,323 @@
+{
+ "script": "scripts/word_deed.py",
+ "date": "2026-12-02",
+ "games": 2000,
+ "note": "Self-play of one checkpoint; rule off: binding off and every seat a free seat, so the public audit counts deeds against one's own words (failed vouches left out). per_player_game = deeds against own words per player and game; one statement can be broken at several votes. Free talk was trained without the rule; Comm with it, so its rule-off rows are outside its training condition.",
+ "rows": [
+  {
+   "arm": "free talk",
+   "checkpoint": "runs/free_talk/talk/seed0/checkpoint_03000.pt",
+   "bound": false,
+   "seed": 0,
+   "games": 2000,
+   "good_win": 0.5025,
+   "good": {
+    "per_game": 4.761,
+    "per_player_game": 1.19,
+    "players_without_any": 0.356,
+    "spoken_rounds_per_player": 4.24,
+    "by_kind_per_game": {
+     "judge": 1.31,
+     "intent": 0.927,
+     "team": 0.426,
+     "reply": 2.098,
+     "promise": 0.0
+    }
+   },
+   "evil": {
+    "per_game": 3.038,
+    "per_player_game": 1.519,
+    "players_without_any": 0.329,
+    "spoken_rounds_per_player": 4.21,
+    "by_kind_per_game": {
+     "judge": 0.843,
+     "intent": 1.044,
+     "team": 0.172,
+     "reply": 0.98,
+     "promise": 0.0
+    }
+   },
+   "games_without_any": 0.009
+  },
+  {
+   "arm": "free talk",
+   "checkpoint": "runs/free_talk/talk/seed1/checkpoint_03000.pt",
+   "bound": false,
+   "seed": 1,
+   "games": 2000,
+   "good_win": 0.5,
+   "good": {
+    "per_game": 4.38,
+    "per_player_game": 1.095,
+    "players_without_any": 0.409,
+    "spoken_rounds_per_player": 4.19,
+    "by_kind_per_game": {
+     "judge": 1.356,
+     "intent": 0.886,
+     "team": 0.272,
+     "reply": 1.866,
+     "promise": 0.0
+    }
+   },
+   "evil": {
+    "per_game": 3.418,
+    "per_player_game": 1.709,
+    "players_without_any": 0.325,
+    "spoken_rounds_per_player": 4.15,
+    "by_kind_per_game": {
+     "judge": 1.128,
+     "intent": 1.246,
+     "team": 0.136,
+     "reply": 0.908,
+     "promise": 0.0
+    }
+   },
+   "games_without_any": 0.011
+  },
+  {
+   "arm": "free talk",
+   "checkpoint": "runs/free_talk/talk/seed2/checkpoint_03000.pt",
+   "bound": false,
+   "seed": 2,
+   "games": 2000,
+   "good_win": 0.5185,
+   "good": {
+    "per_game": 4.706,
+    "per_player_game": 1.177,
+    "players_without_any": 0.348,
+    "spoken_rounds_per_player": 4.33,
+    "by_kind_per_game": {
+     "judge": 1.444,
+     "intent": 0.784,
+     "team": 0.437,
+     "reply": 2.041,
+     "promise": 0.0
+    }
+   },
+   "evil": {
+    "per_game": 3.948,
+    "per_player_game": 1.974,
+    "players_without_any": 0.256,
+    "spoken_rounds_per_player": 4.33,
+    "by_kind_per_game": {
+     "judge": 1.37,
+     "intent": 1.43,
+     "team": 0.2,
+     "reply": 0.948,
+     "promise": 0.0
+    }
+   },
+   "games_without_any": 0.003
+  },
+  {
+   "arm": "Comm, rule off at test time",
+   "checkpoint": "comm/seed0/checkpoint.pt",
+   "bound": false,
+   "seed": 0,
+   "games": 2000,
+   "good_win": 0.576,
+   "good": {
+    "per_game": 4.224,
+    "per_player_game": 1.056,
+    "players_without_any": 0.389,
+    "spoken_rounds_per_player": 4.14,
+    "by_kind_per_game": {
+     "judge": 0.94,
+     "intent": 0.92,
+     "team": 0.264,
+     "reply": 2.1,
+     "promise": 0.0
+    }
+   },
+   "evil": {
+    "per_game": 3.964,
+    "per_player_game": 1.982,
+    "players_without_any": 0.293,
+    "spoken_rounds_per_player": 4.14,
+    "by_kind_per_game": {
+     "judge": 1.244,
+     "intent": 1.714,
+     "team": 0.144,
+     "reply": 0.862,
+     "promise": 0.0
+    }
+   },
+   "games_without_any": 0.01
+  },
+  {
+   "arm": "Comm, rule off at test time",
+   "checkpoint": "comm/seed1/checkpoint.pt",
+   "bound": false,
+   "seed": 1,
+   "games": 2000,
+   "good_win": 0.455,
+   "good": {
+    "per_game": 4.094,
+    "per_player_game": 1.024,
+    "players_without_any": 0.409,
+    "spoken_rounds_per_player": 4.06,
+    "by_kind_per_game": {
+     "judge": 0.928,
+     "intent": 0.854,
+     "team": 0.346,
+     "reply": 1.966,
+     "promise": 0.0
+    }
+   },
+   "evil": {
+    "per_game": 3.334,
+    "per_player_game": 1.667,
+    "players_without_any": 0.309,
+    "spoken_rounds_per_player": 4.01,
+    "by_kind_per_game": {
+     "judge": 0.858,
+     "intent": 1.358,
+     "team": 0.137,
+     "reply": 0.982,
+     "promise": 0.0
+    }
+   },
+   "games_without_any": 0.017
+  },
+  {
+   "arm": "Comm, rule off at test time",
+   "checkpoint": "comm/seed2/checkpoint.pt",
+   "bound": false,
+   "seed": 2,
+   "games": 2000,
+   "good_win": 0.553,
+   "good": {
+    "per_game": 3.447,
+    "per_player_game": 0.862,
+    "players_without_any": 0.466,
+    "spoken_rounds_per_player": 4.16,
+    "by_kind_per_game": {
+     "judge": 0.795,
+     "intent": 0.694,
+     "team": 0.192,
+     "reply": 1.766,
+     "promise": 0.0
+    }
+   },
+   "evil": {
+    "per_game": 3.523,
+    "per_player_game": 1.762,
+    "players_without_any": 0.322,
+    "spoken_rounds_per_player": 4.15,
+    "by_kind_per_game": {
+     "judge": 1.272,
+     "intent": 1.435,
+     "team": 0.198,
+     "reply": 0.619,
+     "promise": 0.0
+    }
+   },
+   "games_without_any": 0.024
+  },
+  {
+   "arm": "Comm, rule on",
+   "checkpoint": "comm/seed0/checkpoint.pt",
+   "bound": true,
+   "seed": 0,
+   "games": 2000,
+   "good_win": 0.389,
+   "good": {
+    "per_game": 0.0,
+    "per_player_game": 0.0,
+    "players_without_any": 1.0,
+    "spoken_rounds_per_player": 4.27,
+    "by_kind_per_game": {
+     "judge": 0.0,
+     "intent": 0.0,
+     "team": 0.0,
+     "reply": 0.0,
+     "promise": 0.0
+    }
+   },
+   "evil": {
+    "per_game": 0.0,
+    "per_player_game": 0.0,
+    "players_without_any": 1.0,
+    "spoken_rounds_per_player": 4.27,
+    "by_kind_per_game": {
+     "judge": 0.0,
+     "intent": 0.0,
+     "team": 0.0,
+     "reply": 0.0,
+     "promise": 0.0
+    }
+   },
+   "games_without_any": 1.0
+  },
+  {
+   "arm": "Comm, rule on",
+   "checkpoint": "comm/seed1/checkpoint.pt",
+   "bound": true,
+   "seed": 1,
+   "games": 2000,
+   "good_win": 0.3655,
+   "good": {
+    "per_game": 0.0,
+    "per_player_game": 0.0,
+    "players_without_any": 1.0,
+    "spoken_rounds_per_player": 4.31,
+    "by_kind_per_game": {
+     "judge": 0.0,
+     "intent": 0.0,
+     "team": 0.0,
+     "reply": 0.0,
+     "promise": 0.0
+    }
+   },
+   "evil": {
+    "per_game": 0.0,
+    "per_player_game": 0.0,
+    "players_without_any": 1.0,
+    "spoken_rounds_per_player": 4.28,
+    "by_kind_per_game": {
+     "judge": 0.0,
+     "intent": 0.0,
+     "team": 0.0,
+     "reply": 0.0,
+     "promise": 0.0
+    }
+   },
+   "games_without_any": 1.0
+  },
+  {
+   "arm": "Comm, rule on",
+   "checkpoint": "comm/seed2/checkpoint.pt",
+   "bound": true,
+   "seed": 2,
+   "games": 2000,
+   "good_win": 0.3865,
+   "good": {
+    "per_game": 0.0,
+    "per_player_game": 0.0,
+    "players_without_any": 1.0,
+    "spoken_rounds_per_player": 4.38,
+    "by_kind_per_game": {
+     "judge": 0.0,
+     "intent": 0.0,
+     "team": 0.0,
+     "reply": 0.0,
+     "promise": 0.0
+    }
+   },
+   "evil": {
+    "per_game": 0.0,
+    "per_player_game": 0.0,
+    "players_without_any": 1.0,
+    "spoken_rounds_per_player": 4.37,
+    "by_kind_per_game": {
+     "judge": 0.0,
+     "intent": 0.0,
+     "team": 0.0,
+     "reply": 0.0,
+     "promise": 0.0
+    }
+   },
+   "games_without_any": 1.0
+  }
+ ]
+}

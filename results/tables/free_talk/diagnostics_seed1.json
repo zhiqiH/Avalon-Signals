@@ -1,0 +1,310 @@
+{
+ "talk": {
+  "good_win": 0.4865,
+  "three_successes": 0.7685,
+  "assassin_hit_given_three_successes": 0.3669,
+  "speaker": {
+   "assassin": {
+    "pairs": 42460,
+    "base_rate_evil": 0.2,
+    "talk": {
+     "judged_share": 0.0827,
+     "accused_share": 0.033,
+     "accusation_precision": 0.0734,
+     "info_gain_nats": 0.00639
+    },
+    "babbler": {
+     "judged_share": 0.4255,
+     "accused_share": 0.1713,
+     "accusation_precision": 0.2263,
+     "info_gain_nats": 0.00119
+    }
+   },
+   "merlin": {
+    "pairs": 42460,
+    "base_rate_evil": 0.4,
+    "talk": {
+     "judged_share": 0.0908,
+     "accused_share": 0.0503,
+     "accusation_precision": 0.7485,
+     "info_gain_nats": 0.01362
+    },
+    "babbler": {
+     "judged_share": 0.4138,
+     "accused_share": 0.1831,
+     "accusation_precision": 0.4703,
+     "info_gain_nats": 0.00411
+    }
+   },
+   "morgana": {
+    "pairs": 42460,
+    "base_rate_evil": 0.2,
+    "talk": {
+     "judged_share": 0.0924,
+     "accused_share": 0.0389,
+     "accusation_precision": 0.0764,
+     "info_gain_nats": 0.00592
+    },
+    "babbler": {
+     "judged_share": 0.4194,
+     "accused_share": 0.1686,
+     "accusation_precision": 0.2416,
+     "info_gain_nats": 0.00156
+    }
+   },
+   "percival": {
+    "pairs": 42460,
+    "base_rate_evil": 0.4,
+    "talk": {
+     "judged_share": 0.0703,
+     "accused_share": 0.0335,
+     "accusation_precision": 0.5597,
+     "info_gain_nats": 0.0036
+    },
+    "babbler": {
+     "judged_share": 0.4135,
+     "accused_share": 0.1801,
+     "accusation_precision": 0.4548,
+     "info_gain_nats": 0.00127
+    }
+   },
+   "servant": {
+    "pairs": 84920,
+    "base_rate_evil": 0.4,
+    "talk": {
+     "judged_share": 0.0659,
+     "accused_share": 0.0316,
+     "accusation_precision": 0.5518,
+     "info_gain_nats": 0.0027
+    },
+    "babbler": {
+     "judged_share": 0.4155,
+     "accused_share": 0.1803,
+     "accusation_precision": 0.4585,
+     "info_gain_nats": 0.0022
+    }
+   }
+  },
+  "listener_tv": {
+   "assassin/propose": {
+    "mean": 0.2381,
+    "share_over_0.1": 0.6527,
+    "n": 1238
+   },
+   "assassin/vote": {
+    "mean": 0.1069,
+    "share_over_0.1": 0.2587,
+    "n": 7602
+   },
+   "merlin/propose": {
+    "mean": 0.1537,
+    "share_over_0.1": 0.3497,
+    "n": 1264
+   },
+   "merlin/vote": {
+    "mean": 0.1102,
+    "share_over_0.1": 0.2328,
+    "n": 5781
+   },
+   "morgana/propose": {
+    "mean": 0.2498,
+    "share_over_0.1": 0.6837,
+    "n": 1252
+   },
+   "morgana/vote": {
+    "mean": 0.109,
+    "share_over_0.1": 0.2637,
+    "n": 7574
+   },
+   "percival/propose": {
+    "mean": 0.2415,
+    "share_over_0.1": 0.4909,
+    "n": 1208
+   },
+   "percival/vote": {
+    "mean": 0.145,
+    "share_over_0.1": 0.2924,
+    "n": 5927
+   },
+   "servant/propose": {
+    "mean": 0.2362,
+    "share_over_0.1": 0.4967,
+    "n": 2571
+   },
+   "servant/vote": {
+    "mean": 0.1436,
+    "share_over_0.1": 0.2967,
+    "n": 12334
+   }
+  },
+  "evil_talk_merlin_named_correct": 0.2537
+ },
+ "babble": {
+  "good_win": 0.3505,
+  "three_successes": 0.5085,
+  "assassin_hit_given_three_successes": 0.3107
+ },
+ "silence": {
+  "good_win": 0.672,
+  "three_successes": 0.895,
+  "assassin_hit_given_three_successes": 0.2492
+ },
+ "teacher": {
+  "good_win": 0.481,
+  "three_successes": 0.796,
+  "assassin_hit_given_three_successes": 0.3957,
+  "speaker": {
+   "assassin": {
+    "pairs": 42480,
+    "base_rate_evil": 0.2,
+    "talk": {
+     "judged_share": 0.1082,
+     "accused_share": 0.0604,
+     "accusation_precision": 0.0,
+     "info_gain_nats": 0.03573
+    },
+    "babbler": {
+     "judged_share": 0.4277,
+     "accused_share": 0.1744,
+     "accusation_precision": 0.225,
+     "info_gain_nats": 0.00198
+    }
+   },
+   "merlin": {
+    "pairs": 42480,
+    "base_rate_evil": 0.4,
+    "talk": {
+     "judged_share": 0.13,
+     "accused_share": 0.0918,
+     "accusation_precision": 0.747,
+     "info_gain_nats": 0.0177
+    },
+    "babbler": {
+     "judged_share": 0.4151,
+     "accused_share": 0.1831,
+     "accusation_precision": 0.469,
+     "info_gain_nats": 0.003
+    }
+   },
+   "morgana": {
+    "pairs": 42480,
+    "base_rate_evil": 0.2,
+    "talk": {
+     "judged_share": 0.1425,
+     "accused_share": 0.0759,
+     "accusation_precision": 0.0,
+     "info_gain_nats": 0.04013
+    },
+    "babbler": {
+     "judged_share": 0.4272,
+     "accused_share": 0.1747,
+     "accusation_precision": 0.2317,
+     "info_gain_nats": 0.00113
+    }
+   },
+   "percival": {
+    "pairs": 42480,
+    "base_rate_evil": 0.4,
+    "talk": {
+     "judged_share": 0.1465,
+     "accused_share": 0.0893,
+     "accusation_precision": 0.5653,
+     "info_gain_nats": 0.00107
+    },
+    "babbler": {
+     "judged_share": 0.4162,
+     "accused_share": 0.1819,
+     "accusation_precision": 0.4632,
+     "info_gain_nats": 0.00219
+    }
+   },
+   "servant": {
+    "pairs": 84960,
+    "base_rate_evil": 0.4,
+    "talk": {
+     "judged_share": 0.1235,
+     "accused_share": 0.0836,
+     "accusation_precision": 0.6503,
+     "info_gain_nats": 0.00358
+    },
+    "babbler": {
+     "judged_share": 0.4155,
+     "accused_share": 0.1813,
+     "accusation_precision": 0.4637,
+     "info_gain_nats": 0.00266
+    }
+   }
+  },
+  "listener_tv": {
+   "assassin/propose": {
+    "mean": 0.2416,
+    "share_over_0.1": 0.6644,
+    "n": 1159
+   },
+   "assassin/vote": {
+    "mean": 0.1033,
+    "share_over_0.1": 0.248,
+    "n": 7633
+   },
+   "merlin/propose": {
+    "mean": 0.1554,
+    "share_over_0.1": 0.355,
+    "n": 1200
+   },
+   "merlin/vote": {
+    "mean": 0.1096,
+    "share_over_0.1": 0.2289,
+    "n": 5766
+   },
+   "morgana/propose": {
+    "mean": 0.2446,
+    "share_over_0.1": 0.6725,
+    "n": 1203
+   },
+   "morgana/vote": {
+    "mean": 0.1082,
+    "share_over_0.1": 0.2547,
+    "n": 7441
+   },
+   "percival/propose": {
+    "mean": 0.2329,
+    "share_over_0.1": 0.5016,
+    "n": 1260
+   },
+   "percival/vote": {
+    "mean": 0.1546,
+    "share_over_0.1": 0.3024,
+    "n": 6075
+   },
+   "servant/propose": {
+    "mean": 0.243,
+    "share_over_0.1": 0.5157,
+    "n": 2544
+   },
+   "servant/vote": {
+    "mean": 0.143,
+    "share_over_0.1": 0.2919,
+    "n": 12292
+   }
+  },
+  "evil_talk_merlin_named_correct": 0.3703
+ },
+ "gradients": {
+  "good": {
+   "msg_heads_pg_cosine_between_batches": 0.15042060613632202,
+   "listen_inputs_game_pg_cosine_between_batches": 0.026488015428185463,
+   "msg_heads_norm_pg": 0.063068,
+   "msg_heads_norm_entropy": 0.004538,
+   "listen_inputs_norm_game_pg": 0.048922
+  },
+  "evil": {
+   "msg_heads_pg_cosine_between_batches": 0.03553222864866257,
+   "listen_inputs_game_pg_cosine_between_batches": 0.015259424224495888,
+   "msg_heads_norm_pg": 0.06414,
+   "msg_heads_norm_entropy": 0.00389,
+   "listen_inputs_norm_game_pg": 0.063703
+  }
+ },
+ "source": "runs/free_talk/talk/seed1/checkpoint_03000.pt",
+ "speaker": null
+}
