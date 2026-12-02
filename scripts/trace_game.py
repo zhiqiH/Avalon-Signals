@@ -56,11 +56,12 @@ def action_probs(ctrl: PolicyController, game: AvalonGame, player: int, mask: np
 
 def free_mask(game: AvalonGame, player: int) -> np.ndarray:
     """The legal actions if words did not bind."""
+    was = game.word_binding
     game.word_binding = False
     try:
         return game.legal_mask(player)
     finally:
-        del game.word_binding  # back to the class attribute
+        game.word_binding = was
 
 
 def decide(ctrl: PolicyController, game: AvalonGame, player: int, rng: np.random.Generator) -> tuple[int, dict]:

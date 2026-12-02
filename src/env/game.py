@@ -39,7 +39,8 @@ class AvalonGame:
     # evil pair their own knowledge still allows. Set to False only to measure play without the guard.
     good_guard = True
     # In a communication game a player's words bind its own actions (comm.protocol, "words bind deeds"), and a
-    # leader approves its own proposal. Set to False only to measure play without the binding.
+    # leader approves its own proposal. Set to False only to measure play without the binding; a configuration
+    # with `comm.word_binding: false` sets it to False on each of its games.
     word_binding = True
     # Seats the word rules do not bind (a human at the table; set on the instance): their messages need not follow
     # the message rules and their words do not limit their actions. What they do against their words is counted
@@ -50,6 +51,8 @@ class AvalonGame:
 
     def __init__(self, rng: np.random.Generator | None = None, comm: P.CommConfig | None = None):
         self.comm = comm if comm is not None else P.CommConfig()
+        if not self.comm.word_binding:
+            self.word_binding = False
         self.reset(rng if rng is not None else np.random.default_rng())
 
     def reset(self, rng: np.random.Generator) -> "AvalonGame":

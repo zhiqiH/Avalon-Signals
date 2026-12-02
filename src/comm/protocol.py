@@ -174,6 +174,9 @@ class CommConfig:
     # says what he knows to be false). True: by the public record alone, as for a Servant. The habits show the evil
     # team who Merlin is, and a seat the teacher speaks for cannot learn to hide them.
     teacher_hides_roles: bool = False
+    # Whether a player's words bind its own actions ("words bind deeds", below). False: talk that commits to
+    # nothing, for a training arm without the binding; the message rules stay as they are.
+    word_binding: bool = True
     silence: list[str] = field(default_factory=list)  # test time: slots forced to say nothing
 
     def __post_init__(self) -> None:

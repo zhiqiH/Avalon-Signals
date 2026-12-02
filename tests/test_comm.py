@@ -888,3 +888,14 @@ def test_a_wider_margin_opens_more_teams_to_a_speaker():
         play_quest(g, [0, 4], failers=[4])  # seats 0 and 4 now score 1.0 each
     few, many = mask_of(narrow, P.H_TEAM)[1:], mask_of(game, P.H_TEAM)[1:]
     assert many.sum() > few.sum() and not (few & ~many).any()
+
+
+def test_a_configuration_without_the_binding_frees_every_game_of_it():
+    free = P.CommConfig(**{**vars(EIGHT), "word_binding": False})
+    assert AvalonGame(np.random.default_rng(0), comm=EIGHT).word_binding
+    game = AvalonGame(np.random.default_rng(0), comm=free)
+    assert not game.word_binding and AvalonGame.word_binding
+    game.leader = 2
+    discuss(game)
+    teams = slice(A.TEAM_OFFSET, A.TEAM_OFFSET + len(A.TEAMS_BY_SIZE[game.team_size]))
+    assert game.legal_mask(2)[teams].all()  # the leader may propose any team, whatever was said
